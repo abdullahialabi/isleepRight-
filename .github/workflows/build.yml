@@ -22,6 +22,7 @@ jobs:
         run: npm run build
       - name: Verify original logo is included in build
         run: test -s dist/isleepright-logo.jpg
+          test -s dist/isleepright-logo.svg
 
       - name: Deploy Worker assets to Cloudflare
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
