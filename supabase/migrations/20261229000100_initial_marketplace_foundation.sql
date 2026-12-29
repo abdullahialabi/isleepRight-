@@ -192,6 +192,7 @@ create table public.reservations (
   fees numeric(12,2) not null default 0 check (fees >= 0),
   total_amount numeric(12,2) not null check (total_amount >= 0),
   status public.reservation_status not null default 'pending',
+  hold_expires_at timestamptz,
   guest_message text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -204,6 +205,8 @@ create table public.reservations (
 create index reservations_guest_created_idx on public.reservations(guest_id, created_at desc);
 create index reservations_property_dates_idx on public.reservations(property_id, check_in, check_out);
 create index reservations_status_created_idx on public.reservations(status, created_at desc);
+create index reservations_expiring_holds_idx on public.reservations(hold_expires_at)
+  where status = 'awaiting_payment';
 
 create table public.payment_records (
   id uuid primary key default gen_random_uuid(),
@@ -405,6 +408,247 @@ begin
   return null;
 end;
 $fn$;
+
+create or replace function public.create_reservation(
+  p_property_id uuid,
+  p_room_type_id uuid,
+  p_rate_plan_id uuid,
+  p_check_in date,
+  p_check_out date,
+  p_adults smallint,
+  p_children smallint default 0,
+  p_guest_message text default null
+)
+returns table (
+  reservation_id uuid,
+  reservation_code text,
+  total_amount numeric,
+  currency char(3)
+)
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+declare
+  v_guest_id uuid;
+  v_max_adults smallint;
+  v_max_children smallint;
+  v_room_active boolean;
+  v_rate_currency char(3);
+  v_rate_active boolean;
+  v_available integer;
+  v_closed_to_arrival boolean;
+  v_min_nights smallint;
+  v_max_nights smallint;
+  v_stay_date date;
+  v_nightly_amount numeric(12,2);
+  v_total numeric(12,2) := 0;
+  v_nights integer;
+  v_reservation_id uuid;
+  v_reservation_code text;
+begin
+  v_guest_id := (select auth.uid());
+  if v_guest_id is null then
+    raise exception 'Authentication required';
+  end if;
+
+  if not exists (
+    select 1 from auth.users u
+    where u.id = v_guest_id and u.email_confirmed_at is not null
+  ) then
+    raise exception 'A verified guest account is required';
+  end if;
+
+  if not exists (
+    select 1 from public.profiles p
+    where p.id = v_guest_id and p.account_status = 'active'
+  ) then
+    raise exception 'Guest account is not active';
+  end if;
+
+  if p_check_in is null or p_check_out is null
+     or p_check_in < current_date or p_check_out <= p_check_in then
+    raise exception 'Invalid stay dates';
+  end if;
+
+  if p_adults is null or p_adults < 1 or p_children is null or p_children < 0 then
+    raise exception 'Invalid guest count';
+  end if;
+
+  v_nights := p_check_out - p_check_in;
+
+  select rt.max_adults, rt.max_children, rt.is_active
+    into v_max_adults, v_max_children, v_room_active
+  from public.room_types rt
+  join public.properties p on p.id = rt.property_id
+  where rt.id = p_room_type_id
+    and rt.property_id = p_property_id
+    and p.status = 'active'
+    and p.is_published = true;
+
+  if not found or not v_room_active then
+    raise exception 'Room type is not available for booking';
+  end if;
+
+  if p_adults > v_max_adults or p_children > v_max_children then
+    raise exception 'Guest count exceeds room capacity';
+  end if;
+
+  select rp.currency, rp.is_active
+    into v_rate_currency, v_rate_active
+  from public.rate_plans rp
+  where rp.id = p_rate_plan_id
+    and rp.property_id = p_property_id
+    and rp.room_type_id = p_room_type_id;
+
+  if not found or not v_rate_active then
+    raise exception 'Rate plan is not available';
+  end if;
+
+  for v_stay_date in
+    select d::date
+    from generate_series(
+      p_check_in::timestamp,
+      (p_check_out - 1)::timestamp,
+      interval '1 day'
+    ) as dates(d)
+  loop
+    select i.quantity_total - i.quantity_reserved,
+           i.closed_to_arrival,
+           i.min_nights,
+           i.max_nights
+      into v_available, v_closed_to_arrival, v_min_nights, v_max_nights
+    from public.inventory_days i
+    where i.room_type_id = p_room_type_id
+      and i.stay_date = v_stay_date
+    for update;
+
+    if not found or v_available < 1 then
+      raise exception 'Selected room is not available for the full stay';
+    end if;
+
+    if v_stay_date = p_check_in and v_closed_to_arrival then
+      raise exception 'Arrival is not permitted on the selected check-in date';
+    end if;
+
+    if v_stay_date = p_check_in and v_nights < v_min_nights then
+      raise exception 'Stay is shorter than the minimum stay requirement';
+    end if;
+
+    if v_stay_date = p_check_in and v_max_nights is not null and v_nights > v_max_nights then
+      raise exception 'Stay exceeds the maximum stay requirement';
+    end if;
+
+    select nr.amount into v_nightly_amount
+    from public.nightly_rates nr
+    where nr.rate_plan_id = p_rate_plan_id
+      and nr.stay_date = v_stay_date;
+
+    if not found then
+      raise exception 'A nightly rate is missing for the selected stay';
+    end if;
+
+    v_total := v_total + v_nightly_amount;
+  end loop;
+
+  update public.inventory_days
+  set quantity_reserved = quantity_reserved + 1
+  where room_type_id = p_room_type_id
+    and stay_date >= p_check_in
+    and stay_date < p_check_out;
+
+  v_reservation_id := gen_random_uuid();
+  v_reservation_code := 'ISR-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12));
+
+  insert into public.reservations (
+    id, reservation_code, guest_id, property_id, room_type_id, rate_plan_id,
+    check_in, check_out, adults, children, currency, subtotal, taxes, fees,
+    total_amount, status, hold_expires_at, guest_message
+  )
+  values (
+    v_reservation_id, v_reservation_code, v_guest_id, p_property_id, p_room_type_id, p_rate_plan_id,
+    p_check_in, p_check_out, p_adults, p_children, v_rate_currency, v_total, 0, 0,
+    v_total, 'awaiting_payment', now() + interval '15 minutes',
+    left(nullif(trim(coalesce(p_guest_message, '')), ''), 2000)
+  );
+
+  insert into public.audit_events (
+    actor_user_id, action, target_type, target_id, metadata
+  )
+  values (
+    v_guest_id,
+    'reservation_hold_created',
+    'reservation',
+    v_reservation_id::text,
+    jsonb_build_object('check_in', p_check_in, 'check_out', p_check_out, 'total_amount', v_total)
+  );
+
+  return query select v_reservation_id, v_reservation_code, v_total, v_rate_currency;
+end;
+$fn$;
+
+create or replace function public.expire_reservation_holds()
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+declare
+  expired_row record;
+  released_count integer := 0;
+  updated_inventory_count integer;
+  expected_inventory_count integer;
+begin
+  for expired_row in
+    select r.id, r.room_type_id, r.check_in, r.check_out
+    from public.reservations r
+    where r.status = 'awaiting_payment'
+      and r.hold_expires_at is not null
+      and r.hold_expires_at <= now()
+    order by r.hold_expires_at
+    for update skip locked
+  loop
+    expected_inventory_count := expired_row.check_out - expired_row.check_in;
+
+    update public.inventory_days
+    set quantity_reserved = quantity_reserved - 1
+    where room_type_id = expired_row.room_type_id
+      and stay_date >= expired_row.check_in
+      and stay_date < expired_row.check_out
+      and quantity_reserved > 0;
+
+    get diagnostics updated_inventory_count = row_count;
+    if updated_inventory_count <> expected_inventory_count then
+      raise exception 'Inventory hold reconciliation failed for reservation %', expired_row.id;
+    end if;
+
+    update public.reservations
+    set status = 'cancelled', hold_expires_at = null
+    where id = expired_row.id;
+
+    insert into public.audit_events (
+      actor_user_id, action, target_type, target_id, metadata
+    )
+    values (
+      null,
+      'reservation_hold_expired',
+      'reservation',
+      expired_row.id::text,
+      jsonb_build_object('released_inventory_days', updated_inventory_count)
+    );
+
+    released_count := released_count + 1;
+  end loop;
+
+  return released_count;
+end;
+$fn$;
+
+revoke all on function public.create_reservation(uuid, uuid, uuid, date, date, smallint, smallint, text) from public, anon, authenticated;
+grant execute on function public.create_reservation(uuid, uuid, uuid, date, date, smallint, smallint, text) to authenticated;
+
+revoke all on function public.expire_reservation_holds() from public, anon, authenticated;
+grant execute on function public.expire_reservation_holds() to service_role;
 
 create or replace function private.handle_new_auth_user()
 returns trigger
