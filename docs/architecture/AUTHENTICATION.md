@@ -60,8 +60,8 @@ A partner's application status does not itself grant partner privileges. Approva
 - email_normalized
 - invited_by
 - expires_at
-- consumed_at
-- invitation status
+- accepted_user_id, accepted_at, revoked_at
+- invitation expiry and creation timestamps
 
 Create invitations and grant administrator privileges only through a trusted server-side workflow. Never expose a public admin-registration endpoint.
 
@@ -103,25 +103,25 @@ Restrict writes to trusted server-side workflows where appropriate. Never store 
 ## Frontend changes required
 
 - Add Register, Sign in, email confirmation, Forgot password, Reset password and Account pages using the Supabase client SDK.
-- Add partner application submission and status pages.
-- Replace public `provider` and `admin` preview navigation with authenticated entry points. Keep previews clearly labelled and inaccessible as operational workspaces until authorization exists.
-- Add a central auth state provider that observes Supabase Auth session changes. Frontend state is for presentation only; RLS remains the enforcement boundary.
-- Add MFA enrollment/challenge screens for administrators.
-- Use the publishable key only in the browser; all privileged actions go through Edge Functions.
+- Implemented in this branch: guest registration/sign-in/recovery UI, Supabase session observation, partner application submission/status, AAL2-gated administrator review UI, administrator MFA enrollment/challenge, and an administrator invitation Edge Function source.
+- The admin invitation Edge Function requires `ALLOWED_ORIGINS`, `SUPABASE_URL`, a publishable/anon key and `SUPABASE_SERVICE_ROLE_KEY` in its server environment. Do not place the service-role key in Vite variables.
+- Bootstrap the first administrator through a controlled out-of-band procedure; all subsequent administrator invitations require an existing administrator at AAL2.
+- Frontend state is for presentation only; RLS and server-side functions remain the enforcement boundary.
+- Use the publishable key only in the browser; all privileged actions go through protected database functions or Edge Functions.
 
 ## Release plan
 
 ### Phase 0 — foundation (this PR)
-Document the role model, Supabase architecture, data model, security boundaries and release sequence. No production auth is switched on.
+The role model, architecture, initial SQL migration, RLS privilege/isolation tests, guest account UI, partner application UI, MFA-gated administrator review UI and invitation Edge Function source are prepared. No production database, Auth configuration or deployment is switched on.
 
 ### Phase 1 — inspect and prepare the existing Supabase project
-Identify the correct iSleepRight Supabase project, inspect existing Auth settings, tables, policies and Edge Functions. Preserve existing data and avoid creating duplicate profiles or role tables. Confirm redirect URLs, email confirmation and SMTP configuration.
+Inspect Auth settings in the correct iSleepRight Supabase organisation, validate the migration and RLS tests on a disposable/staging database, then apply the reviewed migration to the project. Preserve existing data. Confirm redirect URLs, email confirmation, SMTP, CAPTCHA, MFA and rate limits.
 
 ### Phase 2 — database and Auth foundation
 Create only the missing application tables and migrations. Add profile creation on signup, guest role assignment, partner application records and tested RLS policies. Integrate Supabase Auth registration, login, confirmation, recovery and logout.
 
 ### Phase 3 — partner and administrator access
-Implement partner review through the narrowly scoped `review_partner_application` database function, which checks the administrator role and AAL2 before changing records. Implement invitation-only administrator onboarding through trusted server-side code and mandatory TOTP MFA. Require AAL2 for sensitive admin actions and add audit events.
+The branch includes partner review through `review_partner_application`, invitation-only administrator onboarding through the `invite-administrator` Edge Function, invitation acceptance, and TOTP MFA setup. Validate these flows in staging, bootstrap the first administrator securely, and deploy the function with its required secrets and origin allowlist. Require AAL2 for sensitive admin actions and verify audit events.
 
 ### Phase 4 — frontend integration
 Implement the user journeys and remove misleading preview access. Add automated tests for role boundaries, ownership isolation, unverified users, pending partners and MFA-gated admin actions.
