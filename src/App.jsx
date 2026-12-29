@@ -37,6 +37,9 @@ function App() {
     });
     const { data: { subscription } } = client.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
+      if (event === 'SIGNED_IN' && nextSession) {
+        Promise.resolve().then(() => client.rpc('accept_administrator_invitation'));
+      }
       if (event === 'PASSWORD_RECOVERY') {
         setPasswordRecovery(true);
         setPage('auth');
