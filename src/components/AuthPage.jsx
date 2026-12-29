@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, LockKeyhole, Mail, ShieldCheck, UserRound } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase.js';
 
-export default function AuthPage({ session, recoveryMode = false, onBack, onSignOut }) {
+export default function AuthPage({ session, recoveryMode = false, onBack, onSignOut, onAdmin }) {
   const [mode, setMode] = useState('sign_in');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -195,7 +195,7 @@ export default function AuthPage({ session, recoveryMode = false, onBack, onSign
             </div>
           )}
           {!isAdministrator && <div className="auth-security-note"><LockKeyhole size={17}/><span>Your account session is managed securely by Supabase Auth.</span></div>}
-          <button className="primary-btn full" onClick={onBack}>{isAdministrator && adminAal2 ? 'Open administrator workspace' : 'Continue'} <ArrowRight size={16}/></button>
+          <button className="primary-btn full" onClick={isAdministrator && adminAal2 ? onAdmin : onBack}>{isAdministrator && adminAal2 ? 'Open administrator workspace' : 'Continue'} <ArrowRight size={16}/></button>
           <button className="auth-secondary" onClick={onSignOut}>Sign out</button>
         </section>
       </main>
