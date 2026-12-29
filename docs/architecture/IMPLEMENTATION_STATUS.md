@@ -34,9 +34,9 @@ The connector does not expose the project's complete Auth provider, email/SMTP, 
 
 ## Prepared application work
 
-The branch now includes a guest account interface for email/password registration, sign-in, password-reset requests and password updates from a recovery link. It also includes an authenticated partner application form that submits only the applicant's own business details and reads their application status through RLS. The Supabase browser client uses only the public URL and publishable key, reads the current Auth session, and includes sign-out. The `.env.example` file documents the two public variables; no real credentials are committed.
+The branch now includes a guest account interface for email/password registration, sign-in, password-reset requests and password updates from a recovery link. It also includes an authenticated partner application form, an AAL2-protected administrator review workspace, an administrator invitation Edge Function, invitation acceptance, and an administrator TOTP enrollment/challenge/verification flow. The Supabase browser client uses only the public URL and publishable key, reads the current Auth session, and includes sign-out. The `.env.example` file documents the two public variables; no real credentials are committed.
 
-The account and partner application UI are not operational until the database migration is applied after staging validation, the correct Supabase Auth settings are verified, and frontend environment variables are configured. Partner approval UI, administrator invitation/MFA and live booking/payment flows remain future implementation milestones.
+These flows are repository implementations only. They are not operational until the database migration is applied after staging validation, the correct Supabase Auth settings are verified, frontend environment variables are configured, the invitation Edge Function is deployed with its server-side secrets and origin allowlist, and an initial administrator is bootstrapped securely. The hold-expiry scheduler, payment-provider/webhook integration, real property inventory and live guest booking UI remain outstanding.
 
 ## Prepared database work (not applied)
 
@@ -49,10 +49,10 @@ This SQL has **not** been applied to the live Supabase project. It still require
 1. Inspect and record the existing Supabase Auth settings: enabled providers, email confirmation, SMTP/delivery, redirect allowlists, rate limits/CAPTCHA and MFA policy.
 2. Reconfirm the database baseline immediately before applying any migration.
 3. Validate the prepared migration and pgTAP tests on a disposable/staging database; review the data model and RLS policies before applying them to the project.
-4. Implement partner approval and administrator invitations as trusted, authenticated server-side operations. Verify administrator MFA/AAL2 for sensitive operations.
-5. Add the Supabase client to the React application using only the publishable key and public project URL. Keep secret/service-role keys out of Vite variables and browser bundles.
-6. Implement sign-up, email confirmation, sign-in, recovery, sign-out, partner application and status screens.
-7. Add automated tests for browser-supplied role escalation, user-metadata tampering, cross-user reads/writes, partner organisation isolation, pending partner access, unauthorised approval and MFA-gated administrator actions.
+4. Bootstrap the first administrator through a controlled, documented out-of-band process; deploy the administrator invitation Edge Function with server-side secrets and an explicit origin allowlist.
+5. Configure Auth email confirmation, SMTP/delivery, redirects, CAPTCHA/rate limits and MFA policy in the correct Supabase project.
+6. Deploy the hold-expiry scheduler and complete payment-provider/webhook handling before enabling live reservations.
+7. Connect verified property inventory and live guest booking screens; run concurrency, payment reconciliation, refunds, cancellation and recovery tests.
 8. Verify database policies and Supabase security issues/advisors before staging deployment. Production deployment requires a separate release review.
 
 ## Current verified repository state
