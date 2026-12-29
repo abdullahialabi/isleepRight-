@@ -781,7 +781,7 @@ end;
 $fn$;
 
 revoke all on function public.create_reservation(uuid, uuid, uuid, date, date, smallint, uuid, smallint, text) from public, anon, authenticated;
-grant execute on function public.create_reservation(uuid, uuid, uuid, date, date, smallint, smallint, text) to authenticated;
+grant execute on function public.create_reservation(uuid, uuid, uuid, date, date, smallint, uuid, smallint, text) to authenticated;
 
 revoke all on function public.expire_reservation_holds() from public, anon, authenticated;
 grant execute on function public.expire_reservation_holds() to service_role;
