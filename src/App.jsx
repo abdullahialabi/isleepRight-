@@ -1,5 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import logo from '../i seleep right logo_edited.jpg';
+import AuthPage from './components/AuthPage.jsx';
+import { getSupabaseClient } from './lib/supabase.js';
 import { Search, MapPin, CalendarDays, Users, ShieldCheck, Heart, Star, ArrowRight, Menu, X, BedDouble, Wifi, Waves, Car, Coffee, CheckCircle2, LayoutDashboard, Building2, CalendarCheck, CreditCard, TrendingUp, Bell, SlidersHorizontal, ChevronDown } from 'lucide-react';
 
 const stays = [
@@ -20,6 +22,31 @@ function App() {
   const [saved, setSaved] = useState([]);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [bookingDone, setBookingDone] = useState(false);
+  const [session, setSession] = useState(null);
+
+  useEffect(() => {
+    const client = getSupabaseClient();
+    if (!client) return undefined;
+
+    let active = true;
+    client.auth.getSession().then(({ data }) => {
+      if (active) setSession(data?.session ?? null);
+    });
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  const signOut = async () => {
+    const client = getSupabaseClient();
+    if (client) await client.auth.signOut();
+    go('home');
+  };
 
   const filtered = useMemo(() => stays.filter(s => (filter === 'All stays' || s.type === filter) && (query.trim() === '' || (s.place + s.name).toLowerCase().includes(query.toLowerCase()) || query.toLowerCase().includes('south africa'))), [filter, query]);
 
@@ -38,7 +65,7 @@ function App() {
         <button onClick={() => go('provider')}>List your property</button>
         <button onClick={() => go('help')}>Help</button>
       </nav>
-      <div className="header-actions"><button className="text-btn" onClick={() => go('booking')}>My bookings</button><button className="sign-in" onClick={() => go('booking')}>Booking preview <ArrowRight size={15}/></button></div>
+      <div className="header-actions"><button className="text-btn" onClick={() => go('booking')}>My bookings</button><button className="sign-in" onClick={() => go('auth')}>{session ? 'Account' : 'Sign in'} <ArrowRight size={15}/></button></div>
       <button className="mobile-menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X/> : <Menu/>}</button>
     </header>
 
@@ -65,6 +92,8 @@ function App() {
     {page === 'property' && <main className="page-wrap property-page"><button className="back-link" onClick={()=>go('discover')}>← Back to stays</button><div className="property-title"><div><div className="eyebrow">{selected.type.toUpperCase()} · {selected.place.toUpperCase()}</div><h1>{selected.name}</h1><p><MapPin size={15}/> {selected.place} <span className="rating"><Star size={14} fill="currentColor"/> {selected.rating} ({selected.reviews} reviews)</span></p></div><button className="save-property" onClick={()=>toggleSaved(selected.id)}><Heart size={17} fill={saved.includes(selected.id)?'currentColor':'none'}/> Save</button></div><div className="gallery"><img src={selected.image} alt={selected.name}/><div><img src="https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=700&q=80" alt="Interior"/><img src="https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=700&q=80" alt="Pool"/></div></div><div className="property-layout"><div className="property-info"><h2>A stay that feels considered.</h2><p className="muted">This is an illustrative property profile used to demonstrate the guest journey. It is not a verified accommodation listing.</p><div className="feature-list">{selected.features.map(f=><span key={f}><CheckCircle2 size={16}/>{f}</span>)}</div><hr/><h3>Listing status</h3><p className="muted">Illustrative content only. Property identity, photographs, facilities, location, rates, availability and house rules must be verified with the accommodation provider before publication.</p><h3>House information</h3><p className="muted">Check-in from 14:00 · Check-out by 10:00 · Cancellation terms shown before confirmation.</p></div><aside className="booking-card"><div className="price-line"><strong>R{selected.price.toLocaleString('en-ZA')}</strong><span> / night</span></div><div className="booking-input"><label>CHECK-IN</label><span>Preview only</span></div><div className="booking-input"><label>CHECK-OUT</label><span>Preview only</span></div><div className="booking-input"><label>GUESTS</label><span>{guests}</span></div><button className="primary-btn full" onClick={()=>go('booking')}>Continue to booking <ArrowRight size={16}/></button><p className="fine-print">No payment will be taken at this stage.</p><div className="secure-note"><ShieldCheck size={17}/> Protected booking experience</div></aside></div></main>}
 
     {page === 'booking' && <main className="page-wrap narrow-page"><div className="eyebrow">YOUR JOURNEY, MADE CLEAR</div><h1>{bookingDone ? 'Preview complete.' : 'Review the booking flow.'}</h1><p className="muted">{bookingDone ? 'This is a visual state only. No reservation, invoice or payment has been created.' : 'A visual walkthrough only. Live inventory, payment processing, invoices and reservation confirmation are not connected.'}</p><div className="checkout-card"><div className="checkout-stay"><img src={selected.image} alt={selected.name}/><div><strong>{selected.name}</strong><span>{selected.place}</span><span><Star size={13} fill="currentColor"/> {selected.rating} · {selected.type}</span></div></div><div className="checkout-row"><span>Check-in</span><strong>Preview only</strong></div><div className="checkout-row"><span>Check-out</span><strong>Preview only</strong></div><div className="checkout-row"><span>Guests</span><strong>{guests}</strong></div><div className="checkout-row total"><span>Estimated nightly rate</span><strong>R{selected.price.toLocaleString('en-ZA')}</strong></div><div className="booking-note"><ShieldCheck size={18}/><span><strong>Booking preview</strong><br/>Payments, dates and live inventory are not connected.</span></div>{!bookingDone ? <button className="primary-btn full" onClick={()=>setBookingDone(true)}>Preview confirmation state <ArrowRight size={16}/></button> : <div className="success-message"><CheckCircle2/> Preview complete — no reservation or payment was created</div>}</div></main>}
+
+    {page === 'auth' && <AuthPage session={session} onBack={() => go('home')} onSignOut={signOut}/>}
 
     {page === 'help' && <main className="page-wrap narrow-page"><div className="eyebrow">GUEST SUPPORT</div><h1>Help is part of the experience.</h1><p className="muted">The iSleepRight support journey is planned to include guest-property messaging, support cases, reservation changes, cancellation guidance and dispute tracking. Live support channels will be published before launch.</p><div className="booking-note"><ShieldCheck size={18}/><span>For this preview, no support case or message is submitted.</span></div><button className="primary-btn" onClick={()=>go('home')}>Back to iSleepRight</button></main>}
 
