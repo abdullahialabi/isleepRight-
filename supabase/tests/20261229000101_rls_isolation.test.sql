@@ -57,7 +57,7 @@ select ok(
 );
 
 select throws_ok(
-  $$sql$insert into public.partner_applications (business_name, status) values ('Privilege Escalation', 'approved')$sql$$,
+  $sql$insert into public.partner_applications (business_name, status) values ('Privilege Escalation', 'approved')$sql$,
   '42501',
   null,
   'guest cannot set partner approval status during submission'
