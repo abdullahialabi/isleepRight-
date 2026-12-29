@@ -103,7 +103,7 @@ Restrict writes to trusted server-side workflows where appropriate. Never store 
 ## Frontend changes required
 
 - Add Register, Sign in, email confirmation, Forgot password, Reset password and Account pages using the Supabase client SDK.
-- Implemented in this branch: guest registration/sign-in/recovery UI, Supabase session observation, partner application submission/status, AAL2-gated administrator review UI, administrator MFA enrollment/challenge, and an administrator invitation Edge Function source.
+- Implemented in this branch: guest registration/sign-in/recovery UI, Supabase session observation, partner application submission/status, partner property/room/rate/inventory workspace, AAL2-gated partner/property review UI, administrator MFA enrollment/challenge, and an administrator invitation Edge Function source.
 - The admin invitation Edge Function requires `ALLOWED_ORIGINS`, `SUPABASE_URL`, a publishable/anon key and `SUPABASE_SERVICE_ROLE_KEY` in its server environment. Do not place the service-role key in Vite variables.
 - Bootstrap the first administrator through a controlled out-of-band procedure; all subsequent administrator invitations require an existing administrator at AAL2.
 - Frontend state is for presentation only; RLS and server-side functions remain the enforcement boundary.
