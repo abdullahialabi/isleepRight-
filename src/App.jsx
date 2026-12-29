@@ -111,10 +111,8 @@ function App() {
     {page === 'help' && <main className="page-wrap narrow-page"><div className="eyebrow">GUEST SUPPORT</div><h1>Help is part of the experience.</h1><p className="muted">The iSleepRight support journey is planned to include guest-property messaging, support cases, reservation changes, cancellation guidance and dispute tracking. Live support channels will be published before launch.</p><div className="booking-note"><ShieldCheck size={18}/><span>For this preview, no support case or message is submitted.</span></div><button className="primary-btn" onClick={()=>go('home')}>Back to iSleepRight</button></main>}
 
     {page === 'provider' && <PartnerWorkspacePage session={session} onBack={() => go('home')} onSignIn={() => go('auth')} onApply={() => go('partner-apply')}/>}
-}
-
     {page === 'admin' && <AdminApplicationsPage session={session} onBack={() => go('home')} onAccount={() => go('auth')}/>}
-}
+
     <footer className="site-footer"><div className="footer-top"><div className="brand footer-brand"><img className="brand-logo" src={logo} alt="iSleepRight" /></div><p>Book with confidence. Pay with protection.<br/>Stay with peace of mind.</p><div className="footer-links"><button onClick={()=>go('discover')}>Explore stays</button><button onClick={()=>go('provider')}>Partner with us</button><button onClick={()=>go('admin')}>Platform</button></div></div><div className="footer-bottom"><span>© 2026 iSleepRight · Blue Eagle Corp Pty Ltd</span><span>Product preview · Illustrative listings only · No live booking or payment service</span></div></footer>
   </div>;
 }
