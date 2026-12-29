@@ -57,7 +57,7 @@ select ok(
 );
 
 select throws_ok(
-  $$insert into public.partner_applications (business_name, status) values ('Privilege Escalation', 'approved')$$,
+  $$sql$insert into public.partner_applications (business_name, status) values ('Privilege Escalation', 'approved')$sql$$,
   '42501',
   null,
   'guest cannot set partner approval status during submission'
@@ -86,7 +86,7 @@ select ok(public.accept_administrator_invitation(), 'verified invited user can c
 select ok(public.current_user_is_administrator(), 'accepted invitation grants administrator role');
 select ok(not public.current_user_has_admin_aal2(), 'administrator role alone does not satisfy MFA assurance');
 select throws_ok(
-  $select public.review_partner_application(gen_random_uuid(), 'approved', null)$,
+  $sql$select public.review_partner_application(gen_random_uuid(), 'approved', null)$sql$,
   'P0001',
   'Administrator MFA (AAL2) is required',
   'administrator without AAL2 cannot approve partner applications'
