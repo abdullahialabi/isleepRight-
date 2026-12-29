@@ -185,6 +185,7 @@ create table public.reservations (
   id uuid primary key default gen_random_uuid(),
   reservation_code text not null unique,
   guest_id uuid not null references auth.users(id) on delete restrict,
+  idempotency_key uuid not null,
   property_id uuid not null references public.properties(id) on delete restrict,
   room_type_id uuid not null references public.room_types(id) on delete restrict,
   rate_plan_id uuid not null references public.rate_plans(id) on delete restrict,
@@ -204,6 +205,7 @@ create table public.reservations (
   updated_at timestamptz not null default now(),
   check (check_out > check_in),
   unique (id, guest_id),
+  unique (guest_id, idempotency_key),
   foreign key (room_type_id, property_id) references public.room_types(id, property_id),
   foreign key (rate_plan_id, room_type_id) references public.rate_plans(id, room_type_id)
 );
@@ -446,6 +448,7 @@ create or replace function public.create_reservation(
   p_check_in date,
   p_check_out date,
   p_adults smallint,
+  p_idempotency_key uuid,
   p_children smallint default 0,
   p_guest_message text default null
 )
@@ -477,6 +480,9 @@ declare
   v_nights integer;
   v_reservation_id uuid;
   v_reservation_code text;
+  v_existing public.reservations%rowtype;
+  v_guest_message text;
+  v_updated_inventory_count integer;
 begin
   v_guest_id := (select auth.uid());
   if v_guest_id is null then
@@ -495,6 +501,33 @@ begin
     where p.id = v_guest_id and p.account_status = 'active'
   ) then
     raise exception 'Guest account is not active';
+  end if;
+
+  if p_idempotency_key is null then
+    raise exception 'Idempotency key is required';
+  end if;
+
+  v_guest_message := left(nullif(trim(coalesce(p_guest_message, '')), ''), 2000);
+
+  select * into v_existing
+  from public.reservations
+  where guest_id = v_guest_id
+    and idempotency_key = p_idempotency_key;
+
+  if found then
+    if v_existing.property_id is distinct from p_property_id
+       or v_existing.room_type_id is distinct from p_room_type_id
+       or v_existing.rate_plan_id is distinct from p_rate_plan_id
+       or v_existing.check_in is distinct from p_check_in
+       or v_existing.check_out is distinct from p_check_out
+       or v_existing.adults is distinct from p_adults
+       or v_existing.children is distinct from coalesce(p_children, 0)
+       or v_existing.guest_message is distinct from v_guest_message then
+      raise exception 'Idempotency key was already used for different reservation details';
+    end if;
+
+    return query select v_existing.id, v_existing.reservation_code, v_existing.total_amount, v_existing.currency;
+    return;
   end if;
 
   if p_check_in is null or p_check_out is null
@@ -557,6 +590,30 @@ begin
       and i.stay_date = v_stay_date
     for update;
 
+    -- A concurrent retry with the same key may have completed while this call
+    -- waited for the inventory row lock. Return its reservation without holding
+    -- inventory a second time.
+    select * into v_existing
+    from public.reservations
+    where guest_id = v_guest_id
+      and idempotency_key = p_idempotency_key;
+
+    if found then
+      if v_existing.property_id is distinct from p_property_id
+         or v_existing.room_type_id is distinct from p_room_type_id
+         or v_existing.rate_plan_id is distinct from p_rate_plan_id
+         or v_existing.check_in is distinct from p_check_in
+         or v_existing.check_out is distinct from p_check_out
+         or v_existing.adults is distinct from p_adults
+         or v_existing.children is distinct from coalesce(p_children, 0)
+         or v_existing.guest_message is distinct from v_guest_message then
+        raise exception 'Idempotency key was already used for different reservation details';
+      end if;
+
+      return query select v_existing.id, v_existing.reservation_code, v_existing.total_amount, v_existing.currency;
+      return;
+    end if;
+
     if not found or v_available < 1 then
       raise exception 'Selected room is not available for the full stay';
     end if;
@@ -594,26 +651,58 @@ begin
     raise exception 'Departure is not permitted on the selected check-out date';
   end if;
 
+  v_reservation_id := gen_random_uuid();
+  v_reservation_code := 'ISR-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12));
+
+  insert into public.reservations (
+    id, reservation_code, guest_id, idempotency_key, property_id, room_type_id, rate_plan_id,
+    check_in, check_out, adults, children, currency, subtotal, taxes, fees,
+    total_amount, status, hold_expires_at, guest_message
+  )
+  values (
+    v_reservation_id, v_reservation_code, v_guest_id, p_idempotency_key, p_property_id, p_room_type_id, p_rate_plan_id,
+    p_check_in, p_check_out, p_adults, p_children, v_rate_currency, v_total, 0, 0,
+    v_total, 'awaiting_payment', now() + interval '15 minutes', v_guest_message
+  )
+  on conflict (guest_id, idempotency_key) do nothing
+  returning id, reservation_code, total_amount, currency
+  into v_reservation_id, v_reservation_code, v_total, v_rate_currency;
+
+  if not found then
+    select * into v_existing
+    from public.reservations
+    where guest_id = v_guest_id
+      and idempotency_key = p_idempotency_key;
+
+    if not found then
+      raise exception 'Idempotent reservation could not be resolved';
+    end if;
+
+    if v_existing.property_id is distinct from p_property_id
+       or v_existing.room_type_id is distinct from p_room_type_id
+       or v_existing.rate_plan_id is distinct from p_rate_plan_id
+       or v_existing.check_in is distinct from p_check_in
+       or v_existing.check_out is distinct from p_check_out
+       or v_existing.adults is distinct from p_adults
+       or v_existing.children is distinct from coalesce(p_children, 0)
+       or v_existing.guest_message is distinct from v_guest_message then
+      raise exception 'Idempotency key was already used for different reservation details';
+    end if;
+
+    return query select v_existing.id, v_existing.reservation_code, v_existing.total_amount, v_existing.currency;
+    return;
+  end if;
+
   update public.inventory_days
   set quantity_reserved = quantity_reserved + 1
   where room_type_id = p_room_type_id
     and stay_date >= p_check_in
     and stay_date < p_check_out;
 
-  v_reservation_id := gen_random_uuid();
-  v_reservation_code := 'ISR-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12));
-
-  insert into public.reservations (
-    id, reservation_code, guest_id, property_id, room_type_id, rate_plan_id,
-    check_in, check_out, adults, children, currency, subtotal, taxes, fees,
-    total_amount, status, hold_expires_at, guest_message
-  )
-  values (
-    v_reservation_id, v_reservation_code, v_guest_id, p_property_id, p_room_type_id, p_rate_plan_id,
-    p_check_in, p_check_out, p_adults, p_children, v_rate_currency, v_total, 0, 0,
-    v_total, 'awaiting_payment', now() + interval '15 minutes',
-    left(nullif(trim(coalesce(p_guest_message, '')), ''), 2000)
-  );
+  get diagnostics v_updated_inventory_count = row_count;
+  if v_updated_inventory_count <> v_nights then
+    raise exception 'Inventory reservation reconciliation failed';
+  end if;
 
   insert into public.audit_events (
     actor_user_id, action, target_type, target_id, metadata
@@ -687,7 +776,7 @@ begin
 end;
 $fn$;
 
-revoke all on function public.create_reservation(uuid, uuid, uuid, date, date, smallint, smallint, text) from public, anon, authenticated;
+revoke all on function public.create_reservation(uuid, uuid, uuid, date, date, smallint, uuid, smallint, text) from public, anon, authenticated;
 grant execute on function public.create_reservation(uuid, uuid, uuid, date, date, smallint, smallint, text) to authenticated;
 
 revoke all on function public.expire_reservation_holds() from public, anon, authenticated;
