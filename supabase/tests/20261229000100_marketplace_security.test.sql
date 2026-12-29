@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(31);
+select plan(32);
 
 select has_table('public', 'profiles', 'profiles table exists');
 select has_table('public', 'user_roles', 'user roles table exists');
@@ -92,6 +92,12 @@ select ok(
   and not has_function_privilege('authenticated', 'public.expire_reservation_holds()', 'EXECUTE')
   and not has_function_privilege('anon', 'public.expire_reservation_holds()', 'EXECUTE'),
   'reservation hold expiry is restricted to trusted server-side execution'
+);
+
+select ok(
+  has_function_privilege('authenticated', 'private.is_verified_user()', 'EXECUTE')
+  and has_function_privilege('anon', 'private.is_verified_user()', 'EXECUTE'),
+  'verified-email helper is callable for RLS checks'
 );
 
 select ok(
