@@ -5,6 +5,9 @@
 
 create schema if not exists private;
 
+-- Keep future private helper functions closed by default; grant execution explicitly below.
+alter default privileges in schema private revoke execute on functions from public, anon, authenticated;
+
 create type public.app_role as enum ('guest', 'partner', 'administrator');
 create type public.application_status as enum ('submitted', 'under_review', 'approved', 'rejected', 'withdrawn');
 create type public.membership_role as enum ('owner', 'manager', 'staff');
