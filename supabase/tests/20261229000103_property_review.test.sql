@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(6);
+select plan(7);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -128,6 +128,8 @@ select set_config(
   true
 );
 set local role authenticated;
+
+select ok(public.accept_administrator_invitation(), 'invited administrator accepts verified invitation');
 
 select throws_ok(
   $sql$select public.review_property_listing('30000000-0000-4000-8000-000000000020', 'approved', null)$sql$,
