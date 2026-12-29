@@ -15,15 +15,15 @@
 
 ## Confirmed project reference
 
-The Supabase notification received for **IsleepRight.com**, owned by **Blue Eagle Corp Pty Ltd**, identifies project reference:
+The verified Supabase account mapping identifies **Isleepright.com** under the external-client organisation associated with `aanu.theraswift@gmail.com`. Its project reference is:
 
-`ticikkgnppqgevwylyzo`
+`ummydvrqtyuqcnbgclrq`
 
-The connected Supabase integration currently returns a permission error when attempting to inspect this project. It is therefore not safe to run SQL, change Auth settings, deploy Edge Functions or claim the live project is configured.
+The project is currently **INACTIVE (paused)** on the Free tier. Project metadata is readable, but database operations are unavailable while it is paused. Do not unpause, restore or upgrade the project without explicit approval because restoration or plan changes may have cost or account implications. No database, Auth, Edge Function, billing or production changes have been made.
 
 ## Required implementation sequence
 
-1. Obtain working Supabase access to project `ticikkgnppqgevwylyzo` under the Blue Eagle Corp Pty Ltd organisation.
+1. Obtain explicit approval to restore/unpause project `ummydvrqtyuqcnbgclrq` under the external-client Supabase organisation, then inspect its existing schema and security configuration.
 2. Inspect the existing database, migrations, Auth settings, RLS policies, Storage buckets and Edge Functions. Do not assume the project is empty.
 3. Create a migration using the Supabase CLI after inspecting the existing schema. The migration must:
    - create an application profile for each new Auth user;
