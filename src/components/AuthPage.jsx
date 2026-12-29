@@ -10,6 +10,16 @@ export default function AuthPage({ session, recoveryMode = false, onBack, onSign
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
+  const [isAdministrator, setIsAdministrator] = useState(false);
+  const [adminAal2, setAdminAal2] = useState(false);
+  const [mfaFactorId, setMfaFactorId] = useState('');
+  const [mfaChallengeId, setMfaChallengeId] = useState('');
+  const [mfaQrCode, setMfaQrCode] = useState('');
+  const [mfaSecret, setMfaSecret] = useState('');
+  const [mfaCode, setMfaCode] = useState('');
+  const [mfaBusy, setMfaBusy] = useState(false);
+  const [mfaError, setMfaError] = useState('');
+  const [adminCheckBusy, setAdminCheckBusy] = useState(false);
 
   const client = getSupabaseClient();
 
@@ -19,6 +29,90 @@ export default function AuthPage({ session, recoveryMode = false, onBack, onSign
       setMessage('Choose a new password to finish account recovery.');
     }
   }, [recoveryMode]);
+
+  useEffect(() => {
+    if (!session || !client) return undefined;
+    let active = true;
+
+    const checkAdministrator = async () => {
+      setAdminCheckBusy(true);
+      try {
+        // This is a no-op for ordinary guests. A verified, matching invitation
+        // can grant the administrator role; the role alone never grants AAL2.
+        await client.rpc('accept_administrator_invitation');
+        const { data: isAdmin, error: adminError } = await client.rpc('current_user_is_administrator');
+        if (adminError || !active) return;
+        setIsAdministrator(isAdmin === true);
+        if (isAdmin !== true) return;
+
+        const { data: hasAal2, error: aalError } = await client.rpc('current_user_has_admin_aal2');
+        if (aalError || !active) return;
+        setAdminAal2(hasAal2 === true);
+        if (hasAal2 === true) return;
+
+        const { data: factorData, error: factorError } = await client.auth.mfa.listFactors();
+        if (factorError) throw factorError;
+        if (!active) return;
+
+        const verifiedFactor = factorData?.totp?.find(factor => factor.status === 'verified');
+        let factorId = verifiedFactor?.id;
+
+        if (!factorId) {
+          const unverifiedFactor = factorData?.totp?.find(factor => factor.status === 'unverified');
+          if (unverifiedFactor) {
+            await client.auth.mfa.unenroll({ factorId: unverifiedFactor.id });
+          }
+          const { data: enrolled, error: enrollError } = await client.auth.mfa.enroll({
+            factorType: 'totp',
+            friendlyName: 'iSleepRight administrator',
+          });
+          if (enrollError) throw enrollError;
+          factorId = enrolled.id;
+          setMfaQrCode(enrolled.totp.qr_code);
+          setMfaSecret(enrolled.totp.secret);
+        }
+
+        const { data: challenge, error: challengeError } = await client.auth.mfa.challenge({ factorId });
+        if (challengeError) throw challengeError;
+        if (active) {
+          setMfaFactorId(factorId);
+          setMfaChallengeId(challenge.id);
+        }
+      } catch (err) {
+        if (active) setMfaError(err?.message || 'Administrator MFA setup could not be started.');
+      } finally {
+        if (active) setAdminCheckBusy(false);
+      }
+    };
+
+    checkAdministrator();
+    return () => { active = false; };
+  }, [session?.user?.id, client]);
+
+  const verifyAdminMfa = async () => {
+    if (!client || !mfaFactorId || !mfaChallengeId || !mfaCode.trim()) return;
+    setMfaBusy(true);
+    setMfaError('');
+    try {
+      const { error: verifyError } = await client.auth.mfa.verify({
+        factorId: mfaFactorId,
+        challengeId: mfaChallengeId,
+        code: mfaCode.trim(),
+      });
+      if (verifyError) throw verifyError;
+      const { data: hasAal2, error: aalError } = await client.rpc('current_user_has_admin_aal2');
+      if (aalError) throw aalError;
+      setAdminAal2(hasAal2 === true);
+      if (hasAal2 !== true) throw new Error('MFA verification did not establish administrator assurance. Please try again.');
+      setMfaCode('');
+      setMfaQrCode('');
+      setMfaSecret('');
+    } catch (err) {
+      setMfaError(err?.message || 'The authenticator code could not be verified.');
+    } finally {
+      setMfaBusy(false);
+    }
+  };
 
   const changeMode = (nextMode) => {
     setMode(nextMode);
@@ -86,8 +180,22 @@ export default function AuthPage({ session, recoveryMode = false, onBack, onSign
           <div className="eyebrow">YOUR ACCOUNT</div>
           <h1>Welcome back.</h1>
           <p className="auth-description">You are signed in as <strong>{session.user.email}</strong>.</p>
-          <div className="auth-security-note"><LockKeyhole size={17}/><span>Your account session is managed securely by Supabase Auth.</span></div>
-          <button className="primary-btn full" onClick={onBack}>Continue <ArrowRight size={16}/></button>
+          {adminCheckBusy && <div className="auth-security-note"><LockKeyhole size={17}/><span>Checking administrator access…</span></div>}
+          {isAdministrator && adminAal2 && <div className="auth-success"><ShieldCheck size={17}/><span>Administrator access verified with multi-factor authentication.</span></div>}
+          {isAdministrator && !adminAal2 && (
+            <div className="admin-mfa-panel">
+              <h3>Secure your administrator account</h3>
+              <p>Administrator access requires an authenticator app. Scan this QR code, then enter the six-digit code from your app.</p>
+              {mfaQrCode && <img className="admin-mfa-qr" src={mfaQrCode} alt="Authenticator setup QR code"/>}
+              {mfaSecret && <p className="admin-mfa-secret">Manual setup key: <code>{mfaSecret}</code></p>}
+              {!mfaQrCode && <p className="muted">Enter the current code from your enrolled authenticator app.</p>}
+              <label className="auth-input"><span>AUTHENTICATOR CODE</span><div><LockKeyhole size={17}/><input inputMode="numeric" autoComplete="one-time-code" value={mfaCode} onChange={e => setMfaCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="6-digit code" maxLength={6}/></div></label>
+              {mfaError && <div className="auth-error" role="alert">{mfaError}</div>}
+              <button className="primary-btn full" onClick={verifyAdminMfa} disabled={mfaBusy || mfaCode.length !== 6 || !mfaChallengeId}>{mfaBusy ? 'Verifying…' : 'Verify MFA and continue'} <ArrowRight size={16}/></button>
+            </div>
+          )}
+          {!isAdministrator && <div className="auth-security-note"><LockKeyhole size={17}/><span>Your account session is managed securely by Supabase Auth.</span></div>}
+          <button className="primary-btn full" onClick={onBack}>{isAdministrator && adminAal2 ? 'Open administrator workspace' : 'Continue'} <ArrowRight size={16}/></button>
           <button className="auth-secondary" onClick={onSignOut}>Sign out</button>
         </section>
       </main>
