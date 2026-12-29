@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Building2, CheckCircle2, Clock3, Edit3, Plus, Send, ShieldCheck } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase.js';
+import PropertyInventoryManager from './PropertyInventoryManager.jsx';
 
 const emptyForm = {
   organization_id: '',
@@ -243,6 +244,7 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
                     {property.status === 'active' && <span className="partner-published-note"><CheckCircle2 size={14}/> Public listing</span>}
                     {property.status === 'pending_review' && <span className="partner-published-note"><Clock3 size={14}/> Awaiting review</span>}
                   </div>
+                  <PropertyInventoryManager property={property} canManage={canManage} editable={['draft', 'rejected'].includes(property.status)}/>
                 </article>
               ))}
             </div>
