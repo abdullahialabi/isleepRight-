@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(9);
+select plan(12);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -118,6 +118,62 @@ select set_config(
   true
 );
 set local role authenticated;
+
+reset role;
+select set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000003', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"30000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal1"}',
+  true
+);
+set local role authenticated;
+
+select throws_ok(
+  $sql$select public.upsert_property_calendar(
+    '30000000-0000-4000-8000-000000000040',
+    '2027-01-20',
+    '2027-01-21',
+    3,
+    1300
+  )$sql$,
+  'P0001',
+  'Property manager access is required',
+  'staff cannot use the partner calendar update RPC'
+);
+
+reset role;
+select set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000002', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"30000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1"}',
+  true
+);
+set local role authenticated;
+
+select is(
+  public.upsert_property_calendar(
+    '30000000-0000-4000-8000-000000000040',
+    '2027-01-20',
+    '2027-01-21',
+    3,
+    1300
+  ),
+  2,
+  'property owner can update inventory and rates for the requested dates'
+);
+select ok(
+  (select count(*) = 2
+   from public.inventory_days
+   where room_type_id = '30000000-0000-4000-8000-000000000030'
+     and stay_date between '2027-01-20' and '2027-01-21'
+     and quantity_total = 3)
+  and (select count(*) = 2
+       from public.nightly_rates
+       where rate_plan_id = '30000000-0000-4000-8000-000000000040'
+         and stay_date between '2027-01-20' and '2027-01-21'
+         and amount = 1300),
+  'calendar RPC writes matching inventory and nightly rates'
+);
 
 select ok(
   public.submit_property_for_review('30000000-0000-4000-8000-000000000020'),
