@@ -1070,6 +1070,101 @@ $fn$;
 revoke all on function public.search_available_properties(date, date, smallint, smallint, text) from public, anon, authenticated;
 grant execute on function public.search_available_properties(date, date, smallint, smallint, text) to anon, authenticated;
 
+
+create or replace function public.upsert_property_calendar(
+  p_rate_plan_id uuid,
+  p_start_date date,
+  p_end_date date,
+  p_quantity_total integer,
+  p_nightly_amount numeric
+)
+returns integer
+language plpgsql
+security invoker
+set search_path = ''
+as $fn$
+declare
+  v_property_id uuid;
+  v_room_type_id uuid;
+  v_days integer;
+begin
+  if (select auth.uid()) is null then
+    raise exception 'Authentication required';
+  end if;
+
+  if not private.is_verified_user() then
+    raise exception 'Verified email is required';
+  end if;
+
+  if p_start_date is null
+     or p_end_date is null
+     or p_start_date < current_date
+     or p_end_date < p_start_date
+     or p_end_date - p_start_date + 1 > 180 then
+    raise exception 'Invalid availability date range';
+  end if;
+
+  if p_quantity_total is null or p_quantity_total < 1
+     or p_nightly_amount is null or p_nightly_amount <= 0
+     or p_nightly_amount > 9999999999.99 then
+    raise exception 'Invalid inventory quantity or nightly rate';
+  end if;
+
+  select rp.property_id, rp.room_type_id
+    into v_property_id, v_room_type_id
+  from public.rate_plans rp
+  join public.properties p on p.id = rp.property_id
+  where rp.id = p_rate_plan_id
+    and rp.is_active
+    and p.status in ('draft', 'rejected');
+
+  if not found then
+    raise exception 'Rate plan is not available for editing';
+  end if;
+
+  if not private.can_manage_property_settings(v_property_id) then
+    raise exception 'Property manager access is required';
+  end if;
+
+  v_days := p_end_date - p_start_date + 1;
+
+  insert into public.inventory_days (
+    room_type_id, stay_date, quantity_total,
+    closed_to_arrival, closed_to_departure, min_nights
+  )
+  select
+    v_room_type_id, d::date, p_quantity_total,
+    false, false, 1
+  from pg_catalog.generate_series(
+    p_start_date::timestamp,
+    p_end_date::timestamp,
+    interval '1 day'
+  ) as dates(d)
+  on conflict (room_type_id, stay_date)
+  do update set
+    quantity_total = excluded.quantity_total,
+    closed_to_arrival = false,
+    closed_to_departure = false,
+    min_nights = 1,
+    max_nights = null;
+
+  insert into public.nightly_rates (rate_plan_id, stay_date, amount)
+  select p_rate_plan_id, d::date, p_nightly_amount
+  from pg_catalog.generate_series(
+    p_start_date::timestamp,
+    p_end_date::timestamp,
+    interval '1 day'
+  ) as dates(d)
+  on conflict (rate_plan_id, stay_date)
+  do update set amount = excluded.amount;
+
+  return v_days;
+end;
+$fn$;
+
+revoke all on function public.upsert_property_calendar(uuid, date, date, integer, numeric) from public, anon, authenticated;
+grant execute on function public.upsert_property_calendar(uuid, date, date, integer, numeric) to authenticated;
+
 create or replace function private.handle_new_auth_user()
 returns trigger
 language plpgsql
