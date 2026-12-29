@@ -19,7 +19,7 @@ Public registration must never accept a role supplied by the browser. New public
 - Use Supabase Auth for identity, password handling, email confirmation, password recovery, session issuance and MFA. Do not build a parallel password or session system.
 - Use the Supabase Postgres database for application profiles, role assignments, partner applications, invitations and audit events.
 - Enable Row Level Security (RLS) on every table exposed through the Supabase Data API. Policies must enforce ownership and role/approval requirements, not merely check that a user is signed in.
-- Use a Supabase Edge Function for privileged workflows such as partner approval, administrator invitations and role grants. Keep the Supabase secret/service-role key exclusively in trusted server-side secrets; never expose it in Vite/browser code.
+- Use a narrowly scoped, security-definer Postgres function or a Supabase Edge Function for privileged workflows such as partner approval, administrator invitations and role grants. Every operation must verify the caller and required MFA assurance server-side. Keep the Supabase secret/service-role key exclusively in trusted server-side secrets; never expose it in Vite/browser code.
 - The browser may use only the Supabase publishable key. A publishable key is not a substitute for RLS.
 - Use Supabase Auth's email templates and configured SMTP delivery for confirmation, invitation and recovery messages. Configure allowed redirect URLs to the actual iSleepRight domains.
 - Use Supabase Auth's session handling. Do not create a second D1 session store or custom password hashing system.
@@ -121,7 +121,7 @@ Identify the correct iSleepRight Supabase project, inspect existing Auth setting
 Create only the missing application tables and migrations. Add profile creation on signup, guest role assignment, partner application records and tested RLS policies. Integrate Supabase Auth registration, login, confirmation, recovery and logout.
 
 ### Phase 3 — partner and administrator access
-Implement partner review and approval through a trusted Edge Function. Implement invitation-only administrator onboarding and mandatory TOTP MFA. Require AAL2 for sensitive admin actions and add audit events.
+Implement partner review through the narrowly scoped `review_partner_application` database function, which checks the administrator role and AAL2 before changing records. Implement invitation-only administrator onboarding through trusted server-side code and mandatory TOTP MFA. Require AAL2 for sensitive admin actions and add audit events.
 
 ### Phase 4 — frontend integration
 Implement the user journeys and remove misleading preview access. Add automated tests for role boundaries, ownership isolation, unverified users, pending partners and MFA-gated admin actions.
