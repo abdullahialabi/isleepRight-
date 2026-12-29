@@ -793,6 +793,21 @@ begin
     raise exception 'Property is not eligible for submission';
   end if;
 
+  if not exists (
+    select 1
+    from public.room_types rt
+    join public.rate_plans rp on rp.room_type_id = rt.id and rp.property_id = rt.property_id
+    join public.nightly_rates nr on nr.rate_plan_id = rp.id
+    join public.inventory_days inv on inv.room_type_id = rt.id and inv.stay_date = nr.stay_date
+    where rt.property_id = p_property_id
+      and rt.is_active
+      and rp.is_active
+      and nr.stay_date >= current_date
+      and inv.quantity_total > inv.quantity_reserved
+  ) then
+    raise exception 'Add an active room type, rate plan, nightly rate and available inventory before submission';
+  end if;
+
   update public.properties
   set status = 'pending_review',
       is_published = false,
