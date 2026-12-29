@@ -22,11 +22,12 @@ jobs:
           version: 2.67.1
 
       - name: Start local Supabase
+        id: start-supabase
         run: supabase start
 
       - name: Apply migrations and run pgTAP tests
         run: supabase test db
 
       - name: Stop local Supabase
-        if: always() && steps.setup-cli.outcome == 'success'
+        if: always() && steps.start-supabase.outcome == 'success'
         run: supabase stop --no-backup
