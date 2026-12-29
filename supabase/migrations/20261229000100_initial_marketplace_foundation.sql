@@ -50,6 +50,8 @@ create table public.partner_applications (
 create unique index partner_applications_one_open_per_user
   on public.partner_applications(user_id)
   where status in ('submitted', 'under_review');
+create index partner_applications_user_status_idx
+  on public.partner_applications(user_id, status, submitted_at desc);
 
 create table public.organizations (
   id uuid primary key default gen_random_uuid(),
@@ -72,6 +74,8 @@ create table public.organization_memberships (
   updated_at timestamptz not null default now(),
   primary key (organization_id, user_id)
 );
+create index organization_memberships_user_status_idx
+  on public.organization_memberships(user_id, status);
 
 create table public.properties (
   id uuid primary key default gen_random_uuid(),
@@ -98,6 +102,9 @@ create table public.properties (
   check (latitude is null or latitude between -90 and 90),
   check (longitude is null or longitude between -180 and 180)
 );
+create index properties_public_search_idx
+  on public.properties(country_code, province, city)
+  where status = 'active' and is_published = true;
 
 create table public.room_types (
   id uuid primary key default gen_random_uuid(),
@@ -113,6 +120,7 @@ create table public.room_types (
   unique (property_id, name),
   unique (id, property_id)
 );
+create index room_types_property_active_idx on public.room_types(property_id, is_active);
 
 create table public.inventory_days (
   room_type_id uuid not null references public.room_types(id) on delete cascade,
@@ -152,6 +160,7 @@ create table public.nightly_rates (
   updated_at timestamptz not null default now(),
   primary key (rate_plan_id, stay_date)
 );
+create index nightly_rates_date_idx on public.nightly_rates(stay_date, rate_plan_id);
 
 create table public.reservations (
   id uuid primary key default gen_random_uuid(),
@@ -181,6 +190,7 @@ create table public.reservations (
 
 create index reservations_guest_created_idx on public.reservations(guest_id, created_at desc);
 create index reservations_property_dates_idx on public.reservations(property_id, check_in, check_out);
+create index reservations_status_created_idx on public.reservations(status, created_at desc);
 
 create table public.payment_records (
   id uuid primary key default gen_random_uuid(),
@@ -197,6 +207,8 @@ create table public.payment_records (
   updated_at timestamptz not null default now(),
   foreign key (reservation_id, guest_id) references public.reservations(id, guest_id)
 );
+
+create index payment_records_guest_created_idx on public.payment_records(guest_id, created_at desc);
 
 create table public.audit_events (
   id bigint generated always as identity primary key,
@@ -457,16 +469,9 @@ create policy reservations_read_guest_partner_admin on public.reservations
     or private.can_manage_property(property_id)
   );
 
-create policy payments_read_guest_partner_admin on public.payment_records
+create policy payments_read_guest_or_admin on public.payment_records
   for select to authenticated
-  using (
-    guest_id = (select auth.uid())
-    or private.has_role('administrator')
-    or exists (
-      select 1 from public.reservations r
-      where r.id = reservation_id and private.can_manage_property(r.property_id)
-    )
-  );
+  using (guest_id = (select auth.uid()) or private.has_role('administrator'));
 
 -- Remove Supabase default public-schema table privileges, then grant only the required columns.
 -- No client-side role assignment, partner approval, reservation creation, payment mutation,
