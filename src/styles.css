@@ -424,3 +424,20 @@
   .live-property-layout { grid-template-columns: 1fr; }
   .live-property-heading h1 { font-size: 34px; }
 }
+
+
+/* Guest reservation history */
+.guest-booking-list { display: grid; gap: 16px; max-width: 920px; }
+.guest-booking-card { padding: 22px; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
+.guest-booking-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 18px; }
+.guest-booking-top h3 { margin: 7px 0 5px; color: var(--navy); font-size: 18px; }
+.guest-booking-top p { margin: 0; color: #778793; font-size: 11px; }
+.guest-booking-details { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 14px; margin-top: 20px; padding-top: 17px; border-top: 1px solid #edf0f2; }
+.guest-booking-details span,.guest-booking-details strong { display: block; }
+.guest-booking-details span { margin-bottom: 6px; color: #8996a1; font-size: 8px; font-weight: 700; letter-spacing: .09em; }
+.guest-booking-details strong { color: #344f61; font-size: 11px; }
+.guest-booking-card .booking-note { margin-top: 16px; }
+@media(max-width:760px) {
+  .guest-booking-top { flex-direction: column; }
+  .guest-booking-details { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
