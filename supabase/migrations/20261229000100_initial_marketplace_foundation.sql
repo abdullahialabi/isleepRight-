@@ -253,6 +253,20 @@ as $$
   );
 $$;
 
+create or replace function private.is_verified_user()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $fn$
+  select exists (
+    select 1 from auth.users u
+    where u.id = (select auth.uid())
+      and u.email_confirmed_at is not null
+  );
+$fn$;
+
 create or replace function private.has_admin_aal2()
 returns boolean
 language sql
@@ -785,6 +799,10 @@ begin
     raise exception 'Property not found';
   end if;
 
+  if not private.is_verified_user() then
+    raise exception 'A verified email address is required';
+  end if;
+
   if not private.can_manage_property_settings(p_property_id) then
     raise exception 'Property owner or manager access required';
   end if;
@@ -990,7 +1008,7 @@ create policy partner_applications_read_own_or_admin on public.partner_applicati
   using (user_id = (select auth.uid()) or private.has_admin_aal2());
 create policy partner_applications_submit_own on public.partner_applications
   for insert to authenticated
-  with check (user_id = (select auth.uid()) and status = 'submitted');
+  with check (user_id = (select auth.uid()) and status = 'submitted' and private.is_verified_user());
 
 create policy organizations_read_member_or_admin on public.organizations
   for select to authenticated
@@ -1007,8 +1025,8 @@ create policy properties_insert_for_org on public.properties
   with check (private.is_org_member(organization_id, 'owner') or private.is_org_member(organization_id, 'manager'));
 create policy properties_update_for_org on public.properties
   for update to authenticated
-  using (private.can_manage_property_settings(id) and status in ('draft', 'rejected'))
-  with check (private.can_manage_property_settings(id) and status in ('draft', 'rejected'));
+  using (private.can_manage_property_settings(id) and private.is_verified_user() and status in ('draft', 'rejected'))
+  with check (private.can_manage_property_settings(id) and private.is_verified_user() and status in ('draft', 'rejected'));
 
 create policy room_types_read_published_or_partner on public.room_types
   for select to anon, authenticated
@@ -1021,12 +1039,14 @@ create policy room_types_insert_for_partner on public.room_types
   for insert to authenticated
   with check (
     private.can_manage_property_settings(property_id)
+    and private.is_verified_user()
     and exists (select 1 from public.properties p where p.id = property_id and p.status in ('draft', 'rejected'))
   );
 create policy room_types_update_for_partner on public.room_types
   for update to authenticated
   using (
     private.can_manage_property_settings(property_id)
+    and private.is_verified_user()
     and exists (select 1 from public.properties p where p.id = property_id and p.status in ('draft', 'rejected'))
   )
   with check (
@@ -1088,7 +1108,7 @@ create policy nightly_rates_read_published_or_partner on public.nightly_rates
 create policy nightly_rates_insert_for_partner on public.nightly_rates
   for insert to authenticated
   with check (
-    exists (select 1 from public.rate_plans rp where rp.id = rate_plan_id and private.can_manage_property_settings(rp.property_id))
+    exists (select 1 from public.rate_plans rp where rp.id = rate_plan_id and private.can_manage_property_settings(rp.property_id) and private.is_verified_user())
   );
 create policy nightly_rates_update_for_partner on public.nightly_rates
   for update to authenticated
@@ -1119,6 +1139,7 @@ revoke all on schema private from public, anon, authenticated;
 grant usage on schema private to anon, authenticated;
 grant execute on function private.has_role(public.app_role) to anon, authenticated;
 grant execute on function private.has_admin_aal2() to anon, authenticated;
+grant execute on function private.is_verified_user() to anon, authenticated;
 grant execute on function private.is_org_member(uuid, public.membership_role) to anon, authenticated;
 grant execute on function private.can_manage_property(uuid) to anon, authenticated;
 grant execute on function private.can_manage_property_settings(uuid) to authenticated;
