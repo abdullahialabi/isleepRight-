@@ -23,6 +23,7 @@ function App() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [bookingDone, setBookingDone] = useState(false);
   const [session, setSession] = useState(null);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
 
   useEffect(() => {
     const client = getSupabaseClient();
@@ -32,8 +33,12 @@ function App() {
     client.auth.getSession().then(({ data }) => {
       if (active) setSession(data?.session ?? null);
     });
-    const { data: { subscription } } = client.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: { subscription } } = client.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
+      if (event === 'PASSWORD_RECOVERY') {
+        setPasswordRecovery(true);
+        setPage('auth');
+      }
     });
 
     return () => {
@@ -93,7 +98,7 @@ function App() {
 
     {page === 'booking' && <main className="page-wrap narrow-page"><div className="eyebrow">YOUR JOURNEY, MADE CLEAR</div><h1>{bookingDone ? 'Preview complete.' : 'Review the booking flow.'}</h1><p className="muted">{bookingDone ? 'This is a visual state only. No reservation, invoice or payment has been created.' : 'A visual walkthrough only. Live inventory, payment processing, invoices and reservation confirmation are not connected.'}</p><div className="checkout-card"><div className="checkout-stay"><img src={selected.image} alt={selected.name}/><div><strong>{selected.name}</strong><span>{selected.place}</span><span><Star size={13} fill="currentColor"/> {selected.rating} · {selected.type}</span></div></div><div className="checkout-row"><span>Check-in</span><strong>Preview only</strong></div><div className="checkout-row"><span>Check-out</span><strong>Preview only</strong></div><div className="checkout-row"><span>Guests</span><strong>{guests}</strong></div><div className="checkout-row total"><span>Estimated nightly rate</span><strong>R{selected.price.toLocaleString('en-ZA')}</strong></div><div className="booking-note"><ShieldCheck size={18}/><span><strong>Booking preview</strong><br/>Payments, dates and live inventory are not connected.</span></div>{!bookingDone ? <button className="primary-btn full" onClick={()=>setBookingDone(true)}>Preview confirmation state <ArrowRight size={16}/></button> : <div className="success-message"><CheckCircle2/> Preview complete — no reservation or payment was created</div>}</div></main>}
 
-    {page === 'auth' && <AuthPage session={session} onBack={() => go('home')} onSignOut={signOut}/>}
+    {page === 'auth' && <AuthPage session={session} recoveryMode={passwordRecovery} onBack={() => go('home')} onSignOut={signOut}/>}
 
     {page === 'help' && <main className="page-wrap narrow-page"><div className="eyebrow">GUEST SUPPORT</div><h1>Help is part of the experience.</h1><p className="muted">The iSleepRight support journey is planned to include guest-property messaging, support cases, reservation changes, cancellation guidance and dispute tracking. Live support channels will be published before launch.</p><div className="booking-note"><ShieldCheck size={18}/><span>For this preview, no support case or message is submitted.</span></div><button className="primary-btn" onClick={()=>go('home')}>Back to iSleepRight</button></main>}
 
