@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(24);
+select plan(27);
 
 select has_table('public', 'profiles', 'profiles table exists');
 select has_table('public', 'user_roles', 'user roles table exists');
@@ -18,6 +18,7 @@ select has_table('public', 'nightly_rates', 'nightly rates table exists');
 select has_table('public', 'reservations', 'reservations table exists');
 select has_table('public', 'payment_records', 'payment records table exists');
 select has_table('public', 'audit_events', 'audit events table exists');
+select has_column('public', 'reservations', 'hold_expires_at', 'reservation holds have an expiry timestamp');
 
 select ok(
   (select count(*) = 14
@@ -78,6 +79,19 @@ select ok(
   and not has_table_privilege('authenticated', 'public.administrator_invitations', 'SELECT')
   and not has_table_privilege('authenticated', 'public.administrator_invitations', 'INSERT'),
   'administrator invitations are not exposed to browser roles'
+);
+
+select ok(
+  not has_function_privilege('anon', 'public.create_reservation(uuid,uuid,uuid,date,date,smallint,smallint,text)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.create_reservation(uuid,uuid,uuid,date,date,smallint,smallint,text)', 'EXECUTE'),
+  'reservation creation is available to signed-in guests but not anonymous users'
+);
+
+select ok(
+  has_function_privilege('service_role', 'public.expire_reservation_holds()', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'public.expire_reservation_holds()', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.expire_reservation_holds()', 'EXECUTE'),
+  'reservation hold expiry is restricted to trusted server-side execution'
 );
 
 select ok(
