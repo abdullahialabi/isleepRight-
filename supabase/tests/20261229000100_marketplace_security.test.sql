@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(33);
+select plan(34);
 
 select has_table('public', 'profiles', 'profiles table exists');
 select has_table('public', 'user_roles', 'user roles table exists');
@@ -98,6 +98,14 @@ select ok(
   has_function_privilege('authenticated', 'private.is_verified_user()', 'EXECUTE')
   and has_function_privilege('anon', 'private.is_verified_user()', 'EXECUTE'),
   'verified-email helper is callable for RLS checks'
+);
+
+select ok(
+  has_function_privilege('authenticated', 'private.can_manage_property_settings(uuid)', 'EXECUTE')
+  and not has_function_privilege('anon', 'private.can_manage_property_settings(uuid)', 'EXECUTE')
+  and not has_function_privilege('anon', 'private.touch_updated_at()', 'EXECUTE')
+  and not has_function_privilege('authenticated', 'private.handle_new_auth_user()', 'EXECUTE'),
+  'private helper functions are restricted to the roles that need them'
 );
 
 select ok(
