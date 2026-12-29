@@ -749,8 +749,7 @@ stable
 security definer
 set search_path = ''
 as $fn$
-  select private.has_role('administrator')
-    and coalesce((select auth.jwt() ->> 'aal'), 'aal1') = 'aal2';
+  select private.has_admin_aal2();
 $fn$;
 
 revoke all on function public.accept_administrator_invitation() from public, anon, authenticated;
@@ -846,7 +845,7 @@ create policy memberships_read_self_or_admin on public.organization_memberships
 
 create policy properties_read_published on public.properties
   for select to anon, authenticated
-  using ((status = 'active' and is_published = true) or private.can_manage_property(id) or private.has_role('administrator'));
+  using ((status = 'active' and is_published = true) or private.can_manage_property(id) or private.has_admin_aal2());
 create policy properties_insert_for_org on public.properties
   for insert to authenticated
   with check (private.is_org_member(organization_id, 'owner') or private.is_org_member(organization_id, 'manager'));
@@ -936,7 +935,7 @@ create policy reservations_read_guest_partner_admin on public.reservations
 
 create policy payments_read_guest_or_admin on public.payment_records
   for select to authenticated
-  using (guest_id = (select auth.uid()) or private.has_role('administrator'));
+  using (guest_id = (select auth.uid()) or private.has_admin_aal2());
 
 -- Remove Supabase default public-schema table privileges, then grant only the required columns.
 -- No client-side role assignment, partner approval, reservation creation, payment mutation,
