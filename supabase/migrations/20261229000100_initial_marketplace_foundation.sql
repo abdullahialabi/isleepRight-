@@ -504,6 +504,9 @@ begin
   end if;
 
   v_nights := p_check_out - p_check_in;
+  if v_nights > 180 or p_adults > 20 or p_children > 20 then
+    raise exception 'Stay length or guest count exceeds the booking limits';
+  end if;
 
   select rt.max_adults, rt.max_children, rt.is_active
     into v_max_adults, v_max_children, v_room_active
@@ -974,6 +977,12 @@ begin
   end if;
 
   v_nights := p_check_out - p_check_in;
+  if v_nights > 180 or p_adults > 20 or p_children > 20 then
+    raise exception 'Stay length or guest count exceeds the search limits';
+  end if;
+  if length(coalesce(p_city, '')) > 120 then
+    raise exception 'Destination query is too long';
+  end if;
 
   return query
   with stay_dates as (
