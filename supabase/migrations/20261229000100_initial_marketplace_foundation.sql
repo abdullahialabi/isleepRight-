@@ -977,8 +977,8 @@ create policy properties_insert_for_org on public.properties
   with check (private.is_org_member(organization_id, 'owner') or private.is_org_member(organization_id, 'manager'));
 create policy properties_update_for_org on public.properties
   for update to authenticated
-  using (private.can_manage_property_settings(id))
-  with check (private.can_manage_property_settings(id));
+  using (private.can_manage_property_settings(id) and status in ('draft', 'rejected'))
+  with check (private.can_manage_property_settings(id) and status in ('draft', 'rejected'));
 
 create policy room_types_read_published_or_partner on public.room_types
   for select to anon, authenticated
@@ -1088,7 +1088,7 @@ grant select on public.organizations, public.organization_memberships to authent
 grant select on public.properties, public.room_types, public.rate_plans, public.nightly_rates to anon, authenticated;
 grant insert (organization_id, name, slug, description, property_type, email, phone, website, country_code, province, city, address_line_1, address_line_2, postal_code, latitude, longitude)
   on public.properties to authenticated;
-grant update (name, description, property_type, email, phone, website, province, city, address_line_1, address_line_2, postal_code, latitude, longitude)
+grant update (name, slug, description, property_type, email, phone, website, country_code, province, city, address_line_1, address_line_2, postal_code, latitude, longitude)
   on public.properties to authenticated;
 
 grant insert (property_id, name, description, max_adults, max_children, bed_configuration)
