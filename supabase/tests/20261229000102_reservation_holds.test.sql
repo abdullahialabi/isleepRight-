@@ -127,8 +127,8 @@ select throws_ok(
     '20000000-0000-4000-8000-000000000040',
     '2027-01-15',
     '2027-01-17',
-    2,
-    0,
+    2::smallint,
+    0::smallint,
     'second booking should fail'
   )$sql$,
   'P0001',
