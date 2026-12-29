@@ -4,6 +4,7 @@ import AuthPage from './components/AuthPage.jsx';
 import PartnerApplicationPage from './components/PartnerApplicationPage.jsx';
 import AdminApplicationsPage from './components/AdminApplicationsPage.jsx';
 import PartnerWorkspacePage from './components/PartnerWorkspacePage.jsx';
+import { LiveSearchResults, LivePropertyPage } from './components/LiveSearchPages.jsx';
 import { getSupabaseClient } from './lib/supabase.js';
 import { Search, MapPin, CalendarDays, Users, ShieldCheck, Heart, Star, ArrowRight, Menu, X, BedDouble, Wifi, Waves, Car, Coffee, CheckCircle2, LayoutDashboard, Building2, CalendarCheck, CreditCard, TrendingUp, Bell, SlidersHorizontal, ChevronDown } from 'lucide-react';
 
@@ -21,6 +22,13 @@ function App() {
   const [selected, setSelected] = useState(stays[0]);
   const [query, setQuery] = useState('Cape Town');
   const [guests, setGuests] = useState('2 guests');
+  const [checkIn, setCheckIn] = useState(new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10));
+  const [checkOut, setCheckOut] = useState(new Date(Date.now() + 8 * 86400000).toISOString().slice(0, 10));
+  const [liveResults, setLiveResults] = useState([]);
+  const [liveSearchLoading, setLiveSearchLoading] = useState(false);
+  const [liveSearchError, setLiveSearchError] = useState('');
+  const [liveSearchPerformed, setLiveSearchPerformed] = useState(false);
+  const [selectedLive, setSelectedLive] = useState(null);
   const [filter, setFilter] = useState('All stays');
   const [saved, setSaved] = useState([]);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -62,6 +70,45 @@ function App() {
   const filtered = useMemo(() => stays.filter(s => (filter === 'All stays' || s.type === filter) && (query.trim() === '' || (s.place + s.name).toLowerCase().includes(query.toLowerCase()) || query.toLowerCase().includes('south africa'))), [filter, query]);
 
   const go = (next) => { setPage(next); setMobileOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const searchAvailable = async () => {
+    if (!checkIn || !checkOut || checkOut <= checkIn) {
+      setLiveSearchError('Choose a valid check-in and check-out date.');
+      setLiveSearchPerformed(true);
+      go('discover');
+      return;
+    }
+    const client = getSupabaseClient();
+    if (!client) {
+      setLiveSearchError('Live search is not configured yet. Connect the iSleepRight Supabase project and apply the marketplace migration.');
+      setLiveSearchPerformed(true);
+      setLiveResults([]);
+      go('discover');
+      return;
+    }
+    setLiveSearchLoading(true);
+    setLiveSearchPerformed(true);
+    setLiveSearchError('');
+    setLiveResults([]);
+    const cityQuery = query.trim().toLowerCase() === 'south africa'
+      ? null
+      : (query.trim().split(',').pop() || '').trim() || null;
+    try {
+      const { data, error: searchError } = await client.rpc('search_available_properties', {
+        p_check_in: checkIn,
+        p_check_out: checkOut,
+        p_adults: Number.parseInt(guests, 10) || 2,
+        p_children: 0,
+        p_city: cityQuery,
+      });
+      if (searchError) throw searchError;
+      setLiveResults(data || []);
+    } catch (err) {
+      setLiveSearchError(err?.message || 'Live availability search could not be completed.');
+    } finally {
+      setLiveSearchLoading(false);
+      go('discover');
+    }
+  };
   const openStay = (stay) => { setSelected(stay); setBookingDone(false); go('property'); };
   const toggleSaved = (id) => setSaved(old => old.includes(id) ? old.filter(x => x !== id) : [...old, id]);
 
@@ -90,7 +137,7 @@ function App() {
           <div className="hero-assurance"><ShieldCheck size={16}/> Clear booking information <span/> Transparent payment terms</div>
         </div>
       </section>
-      <SearchPanel query={query} setQuery={setQuery} guests={guests} setGuests={setGuests} onSearch={() => go('discover')}/>
+      <SearchPanel query={query} setQuery={setQuery} guests={guests} setGuests={setGuests} checkIn={checkIn} setCheckIn={setCheckIn} checkOut={checkOut} setCheckOut={setCheckOut} onSearch={searchAvailable}/>
       <section className="section featured-section"><div className="section-heading"><div><div className="eyebrow">A GOOD PLACE TO BEGIN</div><h2>See how the guest experience <em>will work.</em></h2><p>Illustrative listings show the discovery experience. Verified properties and live availability are required before bookings can open.</p></div><button className="inline-link" onClick={() => go('discover')}>View all stays <ArrowRight size={16}/></button></div>
         <div className="stay-grid">{stays.slice(0,3).map(s => <StayCard key={s.id} stay={s} onOpen={openStay} saved={saved.includes(s.id)} onSave={toggleSaved}/>)}</div>
       </section>
@@ -98,7 +145,11 @@ function App() {
       <section className="section destination-section"><div className="section-heading"><div><div className="eyebrow">GO WHERE YOU FEEL LIKE GOING</div><h2>South Africa, <em>your way.</em></h2></div></div><div className="destination-grid"><Destination name="Cape Town" count="Coast, culture & city" image="photo-1580060839134-75a5edca2e99" onClick={() => {setQuery('Cape Town');go('discover')}}/><Destination name="The Winelands" count="Slow days, beautiful views" image="photo-1510812431401-41d2bd2722f3" onClick={() => {setQuery('Franschhoek');go('discover')}}/><Destination name="Johannesburg" count="The energy of the city" image="photo-1577948000111-9c970dfe3743" onClick={() => {setQuery('Johannesburg');go('discover')}}/></div></section>
     </main>}
 
-    {page === 'discover' && <main className="page-wrap"><div className="page-heading"><div className="eyebrow">DISCOVER YOUR NEXT STAY</div><h1>Places to <em>feel at home.</em></h1><p>Explore a considered collection of stays across South Africa.</p></div><SearchPanel query={query} setQuery={setQuery} guests={guests} setGuests={setGuests} onSearch={() => {}} compact/><div className="results-toolbar"><div><strong>{filtered.length} stays to explore</strong><span> in {query || 'South Africa'}</span></div><button className="filter-button" disabled title="Additional filters will be available in the connected marketplace"><SlidersHorizontal size={16}/> More filters in full release <ChevronDown size={15}/></button></div><div className="filter-pills">{['All stays','Boutique hotel','Guest house','Apartment','Lodge'].map(f=><button key={f} className={filter===f?'pill selected':'pill'} onClick={()=>setFilter(f)}>{f}</button>)}</div>{filtered.length ? <div className="stay-grid results-grid">{filtered.map(s=><StayCard key={s.id} stay={s} onOpen={openStay} saved={saved.includes(s.id)} onSave={toggleSaved}/>)}</div> : <div className="empty-state"><Search size={28}/><h3>No exact matches just yet</h3><p>Try another destination or browse all South African stays.</p><button className="primary-btn" onClick={()=>{setQuery('');setFilter('All stays')}}>Show all stays</button></div>}</main>}
+    {page === 'discover' && (liveSearchPerformed
+      ? <LiveSearchResults results={liveResults} loading={liveSearchLoading} error={liveSearchError} checkIn={checkIn} checkOut={checkOut} guests={guests} query={query} searched={liveSearchPerformed} onSelect={result => { setSelectedLive(result); go('live-property'); }} onBack={() => go('home')}/>
+      : <main className="page-wrap"><div className="page-heading"><div className="eyebrow">DISCOVER YOUR NEXT STAY</div><h1>Places to <em>feel at home.</em></h1><p>Search verified properties with current room availability and published rates.</p></div><SearchPanel query={query} setQuery={setQuery} guests={guests} setGuests={setGuests} checkIn={checkIn} setCheckIn={setCheckIn} checkOut={checkOut} setCheckOut={setCheckOut} onSearch={searchAvailable} compact/><div className="results-toolbar"><div><strong>Illustrative preview stays</strong><span> · Not live inventory</span></div><button className="filter-button" disabled title="Additional filters will be available in the connected marketplace"><SlidersHorizontal size={16}/> More filters in full release <ChevronDown size={15}/></button></div><div className="stay-grid results-grid">{filtered.map(stay => <StayCard key={stay.id} stay={stay} onOpen={openStay} saved={saved.includes(stay.id)} onSave={toggleSaved}/>)}</div></main>
+    ) )}
+    {page === 'live-property' && <LivePropertyPage property={selectedLive} checkIn={checkIn} checkOut={checkOut} guests={guests} onBack={() => go('discover')}/ >}
 
     {page === 'property' && <main className="page-wrap property-page"><button className="back-link" onClick={()=>go('discover')}>← Back to stays</button><div className="property-title"><div><div className="eyebrow">{selected.type.toUpperCase()} · {selected.place.toUpperCase()}</div><h1>{selected.name}</h1><p><MapPin size={15}/> {selected.place} <span className="rating"><Star size={14} fill="currentColor"/> {selected.rating} ({selected.reviews} reviews)</span></p></div><button className="save-property" onClick={()=>toggleSaved(selected.id)}><Heart size={17} fill={saved.includes(selected.id)?'currentColor':'none'}/> Save</button></div><div className="gallery"><img src={selected.image} alt={selected.name}/><div><img src="https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=700&q=80" alt="Interior"/><img src="https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=700&q=80" alt="Pool"/></div></div><div className="property-layout"><div className="property-info"><h2>A stay that feels considered.</h2><p className="muted">This is an illustrative property profile used to demonstrate the guest journey. It is not a verified accommodation listing.</p><div className="feature-list">{selected.features.map(f=><span key={f}><CheckCircle2 size={16}/>{f}</span>)}</div><hr/><h3>Listing status</h3><p className="muted">Illustrative content only. Property identity, photographs, facilities, location, rates, availability and house rules must be verified with the accommodation provider before publication.</p><h3>House information</h3><p className="muted">Check-in from 14:00 · Check-out by 10:00 · Cancellation terms shown before confirmation.</p></div><aside className="booking-card"><div className="price-line"><strong>R{selected.price.toLocaleString('en-ZA')}</strong><span> / night</span></div><div className="booking-input"><label>CHECK-IN</label><span>Preview only</span></div><div className="booking-input"><label>CHECK-OUT</label><span>Preview only</span></div><div className="booking-input"><label>GUESTS</label><span>{guests}</span></div><button className="primary-btn full" onClick={()=>go('booking')}>Continue to booking <ArrowRight size={16}/></button><p className="fine-print">No payment will be taken at this stage.</p><div className="secure-note"><ShieldCheck size={17}/> Protected booking experience</div></aside></div></main>}
 
@@ -117,7 +168,7 @@ function App() {
   </div>;
 }
 
-function SearchPanel({query,setQuery,guests,setGuests,onSearch,compact=false}) { return <div className={compact?'search-panel compact':'search-panel'}><div className="search-field destination-field"><MapPin/><div><label>WHERE TO?</label><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="City, region or property"/></div></div><div className="search-field"><CalendarDays/><div><label>CHECK-IN</label><span>Preview only</span></div></div><div className="search-field"><CalendarDays/><div><label>CHECK-OUT</label><span>Preview only</span></div></div><div className="search-field guests-field"><Users/><div><label>WHO'S COMING?</label><select value={guests} onChange={e=>setGuests(e.target.value)}><option>1 guest</option><option>2 guests</option><option>3 guests</option><option>4 guests</option><option>5+ guests</option></select></div></div><button className="search-submit" onClick={onSearch}><Search size={18}/><span>Find a stay</span></button></div>; }
+function SearchPanel({query,setQuery,guests,setGuests,checkIn,setCheckIn,checkOut,setCheckOut,onSearch,compact=false}) { const today = new Date().toISOString().slice(0,10); return <div className={compact?'search-panel compact':'search-panel'}><div className="search-field destination-field"><MapPin/><div><label>WHERE TO?</label><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="City, region or property"/></div></div><div className="search-field date-field"><CalendarDays/><div><label>CHECK-IN</label><input type="date" min={today} value={checkIn} onChange={e=>setCheckIn(e.target.value)}/></div></div><div className="search-field date-field"><CalendarDays/><div><label>CHECK-OUT</label><input type="date" min={checkIn || today} value={checkOut} onChange={e=>setCheckOut(e.target.value)}/></div></div><div className="search-field guests-field"><Users/><div><label>WHO'S COMING?</label><select value={guests} onChange={e=>setGuests(e.target.value)}><option>1 guest</option><option>2 guests</option><option>3 guests</option><option>4 guests</option><option>5 guests</option></select></div></div><button className="search-submit" onClick={onSearch}><Search size={18}/><span>Find a stay</span></button></div>; }
 function StayCard({stay,onOpen,saved,onSave}) { return <article className="stay-card"><div className="stay-image" onClick={()=>onOpen(stay)}><img src={stay.image} alt={stay.name}/><span className="stay-tag">{stay.tag}</span><button className="heart-btn" aria-label="Save stay" onClick={e=>{e.stopPropagation();onSave(stay.id)}}><Heart size={18} fill={saved?'currentColor':'none'}/></button></div><div className="stay-details"><div className="stay-meta"><span>{stay.type}</span><span className="rating"><Star size={13} fill="currentColor"/> {stay.rating} <small>({stay.reviews})</small></span></div><h3 onClick={()=>onOpen(stay)}>{stay.name}</h3><p><MapPin size={13}/>{stay.place}</p><div className="stay-bottom"><span><strong>R{stay.price.toLocaleString('en-ZA')}</strong> / night</span><button onClick={()=>onOpen(stay)}>View stay <ArrowRight size={14}/></button></div></div></article>; }
 function TrustItem({icon,title,text}) { return <div className="trust-item"><span className="trust-icon">{icon}</span><h3>{title}</h3><p>{text}</p></div>; }
 function Destination({name,count,image,onClick}) { return <button className="destination-card" onClick={onClick} style={{backgroundImage:`linear-gradient(0deg,rgba(9,30,48,.7),rgba(9,30,48,.05)),url(https://images.unsplash.com/${image}?auto=format&fit=crop&w=900&q=80)`}}><span>{count}</span><strong>{name}</strong><ArrowRight size={18}/></button>; }
