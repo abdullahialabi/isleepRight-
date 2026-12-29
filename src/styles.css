@@ -379,3 +379,48 @@
   .property-room-row { display: grid; }
   .property-rate-tags { justify-content: flex-start; }
 }
+
+
+/* Live availability search */
+.live-search-summary { display: flex; flex-wrap: wrap; gap: 12px 24px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: #536a78; font-size: 11px; }
+.live-search-summary span { display: inline-flex; align-items: center; gap: 7px; }
+.live-search-summary svg { color: #2a9c95; }
+.live-search-empty { display: grid; justify-items: center; gap: 12px; padding: 64px 18px; text-align: center; color: #7b8b97; font-size: 12px; }
+.live-search-empty h3 { margin: 0; color: var(--navy); font-size: 18px; }
+.live-search-empty p { max-width: 520px; line-height: 1.7; }
+.live-stay-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 18px; margin-top: 22px; }
+.live-stay-card { overflow: hidden; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
+.live-stay-placeholder { height: 150px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 9px; background: linear-gradient(135deg,#e9f0f1,#dce8e8); color: #387b7a; font-size: 10px; font-weight: 700; letter-spacing: .06em; }
+.live-stay-content { padding: 18px; }
+.live-stay-content .eyebrow { margin-bottom: 8px; font-size: 8px; }
+.live-stay-content h3 { margin: 0 0 8px; color: var(--navy); font-size: 17px; }
+.live-stay-location,.live-stay-room,.live-stay-availability { display: flex; align-items: center; gap: 7px; color: #718391; font-size: 11px; }
+.live-stay-location { margin-bottom: 15px; }
+.live-stay-room { padding: 11px 0; border-top: 1px solid #eef1f3; border-bottom: 1px solid #eef1f3; }
+.live-stay-price { display: flex; flex-direction: column; gap: 4px; padding: 14px 0 8px; }
+.live-stay-price strong { color: var(--navy); font-size: 20px; }
+.live-stay-price span { color: #8a98a2; font-size: 10px; }
+.live-stay-availability { margin: 5px 0 12px; color: #2b8a68; }
+.live-property-heading { margin-bottom: 24px; }
+.live-property-heading h1 { margin: 0 0 8px; color: var(--navy); font-size: 42px; }
+.live-property-heading p { display: flex; align-items: center; gap: 7px; color: #748592; font-size: 12px; }
+.live-property-layout { display: grid; grid-template-columns: minmax(0,1fr) 340px; gap: 30px; }
+.live-property-info,.live-property-booking { padding: 23px; border: 1px solid var(--line); border-radius: 9px; background: #fff; }
+.live-property-placeholder { min-height: 190px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; border-radius: 7px; background: linear-gradient(135deg,#e9f0f1,#dce8e8); color: #387b7a; font-size: 12px; font-weight: 700; }
+.live-property-placeholder small { color: #70848e; font-size: 10px; font-weight: 400; }
+.live-property-info h2 { margin: 25px 0 10px; color: var(--navy); font-size: 21px; }
+.live-property-info>p { color: #72828e; font-size: 12px; line-height: 1.7; }
+.live-property-assurance { display: flex; gap: 10px; align-items: flex-start; margin-top: 20px; padding: 14px; border-radius: 7px; background: #eff8f6; color: #3b8079; font-size: 10px; line-height: 1.6; }
+.live-property-assurance svg { flex: none; }
+.live-property-booking .eyebrow { margin-bottom: 10px; }
+.live-booking-total { color: var(--navy); font-size: 27px; font-weight: 750; }
+.live-property-booking>.muted { display: block; margin: 4px 0 18px; font-size: 10px; }
+.live-booking-row { display: flex; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid #edf0f2; color: #7b8b96; font-size: 10px; }
+.live-booking-row strong { color: #344f61; }
+.live-property-booking .booking-note { font-size: 10px; }
+.live-property-booking button:disabled { opacity: .6; cursor: not-allowed; }
+@media(max-width:760px) {
+  .live-stay-grid { grid-template-columns: 1fr; }
+  .live-property-layout { grid-template-columns: 1fr; }
+  .live-property-heading h1 { font-size: 34px; }
+}
