@@ -455,10 +455,10 @@ create policy nightly_rates_insert_for_partner on public.nightly_rates
 create policy nightly_rates_update_for_partner on public.nightly_rates
   for update to authenticated
   using (
-    exists (select 1 from public.rate_plans rp where rp.id = rate_plan_id and private.can_manage_property(rp.property_id))
+    exists (select 1 from public.rate_plans rp where rp.id = rate_plan_id and private.can_manage_property_settings(rp.property_id))
   )
   with check (
-    exists (select 1 from public.rate_plans rp where rp.id = rate_plan_id and private.can_manage_property(rp.property_id))
+    exists (select 1 from public.rate_plans rp where rp.id = rate_plan_id and private.can_manage_property_settings(rp.property_id))
   );
 
 create policy reservations_read_guest_partner_admin on public.reservations
