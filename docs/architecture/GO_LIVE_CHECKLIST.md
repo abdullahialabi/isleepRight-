@@ -56,7 +56,7 @@ Test an invitation end-to-end, including expiry, wrong-email rejection and MFA e
 
 Before accepting reservations or money:
 
-- Configure a trusted schedule to run `expire_reservation_holds()` at least every five minutes.
+- After applying the migration in staging, verify the pg_cron job `isleepright-expire-reservation-holds` is active and runs every minute.
 - Select a payment provider and configure its server-side credentials.
 - Implement payment initiation, signature-verified webhooks, idempotency, reconciliation, refunds and cancellation handling.
 - Verify that payment success confirms a reservation exactly once.
