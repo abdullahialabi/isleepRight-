@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(10);
+select plan(11);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -88,6 +88,22 @@ select ok(
   (select count(*) = 1
    from public.search_available_properties('2027-01-15', '2027-01-17', 2::smallint, 0::smallint, 'Cape Town')),
   'public search returns the available published property and dates'
+);
+
+select throws_ok(
+  $sql$select * from public.create_reservation(
+    '20000000-0000-4000-8000-000000000020',
+    '20000000-0000-4000-8000-000000000030',
+    '20000000-0000-4000-8000-000000000040',
+    '2027-01-15',
+    '2027-01-17',
+    3::smallint,
+    0::smallint,
+    'capacity test'
+  )$sql$,
+  'P0001',
+  'Guest count exceeds room capacity',
+  'reservation rejects a guest count above the room capacity'
 );
 
 select ok(
