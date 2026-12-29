@@ -590,6 +590,10 @@ begin
       and i.stay_date = v_stay_date
     for update;
 
+    if not found then
+      raise exception 'Selected room is not available for the full stay';
+    end if;
+
     -- A concurrent retry with the same key may have completed while this call
     -- waited for the inventory row lock. Return its reservation without holding
     -- inventory a second time.
@@ -614,7 +618,7 @@ begin
       return;
     end if;
 
-    if not found or v_available < 1 then
+    if v_available < 1 then
       raise exception 'Selected room is not available for the full stay';
     end if;
 
