@@ -5,9 +5,12 @@ import { getSupabaseClient } from '../lib/supabase.js';
 export default function AdminApplicationsPage({ session, onBack, onAccount }) {
   const [access, setAccess] = useState('checking');
   const [applications, setApplications] = useState([]);
+  const [pendingProperties, setPendingProperties] = useState([]);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [noteById, setNoteById] = useState({});
+  const [propertyNoteById, setPropertyNoteById] = useState({});
+  const [propertyBusyId, setPropertyBusyId] = useState('');
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteBusy, setInviteBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -19,13 +22,23 @@ export default function AdminApplicationsPage({ session, onBack, onAccount }) {
     if (!client) return;
     setLoading(true);
     setError('');
-    const { data, error: queryError } = await client
-      .from('partner_applications')
-      .select('id,user_id,business_name,registration_number,contact_phone,website,message,status,submitted_at')
-      .in('status', ['submitted', 'under_review'])
-      .order('submitted_at', { ascending: true });
-    if (queryError) setError(queryError.message);
-    else setApplications(data || []);
+    const [{ data, error: queryError }, { data: properties, error: propertyError }] = await Promise.all([
+      client
+        .from('partner_applications')
+        .select('id,user_id,business_name,registration_number,contact_phone,website,message,status,submitted_at')
+        .in('status', ['submitted', 'under_review'])
+        .order('submitted_at', { ascending: true }),
+      client
+        .from('properties')
+        .select('id,organization_id,name,property_type,description,city,province,status,created_at')
+        .eq('status', 'pending_review')
+        .order('created_at', { ascending: true }),
+    ]);
+    if (queryError || propertyError) setError(queryError?.message || propertyError?.message || 'Review queue could not be loaded.');
+    else {
+      setApplications(data || []);
+      setPendingProperties(properties || []);
+    }
     setLoading(false);
   };
 
@@ -80,6 +93,29 @@ export default function AdminApplicationsPage({ session, onBack, onAccount }) {
       setError(err?.message || 'The application decision could not be saved.');
     } finally {
       setBusyId('');
+    }
+  };
+
+  const reviewProperty = async (property, decision) => {
+    if (!client) return;
+    setPropertyBusyId(property.id);
+    setError('');
+    setMessage('');
+    try {
+      const { error: reviewError } = await client.rpc('review_property_listing', {
+        p_property_id: property.id,
+        p_decision: decision,
+        p_decision_note: propertyNoteById[property.id] || null,
+      });
+      if (reviewError) throw reviewError;
+      setPendingProperties(current => current.filter(item => item.id !== property.id));
+      setMessage(decision === 'approved'
+        ? `${property.name} was approved and is now published.`
+        : `${property.name} was rejected and returned to the partner for changes.`);
+    } catch (err) {
+      setError(err?.message || 'The property decision could not be saved.');
+    } finally {
+      setPropertyBusyId('');
     }
   };
 
@@ -146,6 +182,25 @@ export default function AdminApplicationsPage({ session, onBack, onAccount }) {
               ))}
             </div>
             <button className="auth-secondary" onClick={loadApplications}>Refresh applications</button>
+          </section>
+
+          <section className="admin-ops-panel">
+            <div className="admin-ops-panel-heading"><div><div className="eyebrow">PROPERTY VERIFICATION</div><h2>Listings awaiting review</h2></div><span className="admin-count">{pendingProperties.length}</span></div>
+            {loading && <p className="muted">Loading listings…</p>}
+            {!loading && pendingProperties.length === 0 && <div className="admin-empty"><CheckCircle2 size={20}/><span>No property listings are awaiting review.</span></div>}
+            <div className="admin-application-list">
+              {pendingProperties.map(property => (
+                <article className="admin-application" key={property.id}>
+                  <div className="admin-application-title"><div><h3>{property.name}</h3><span>{[property.city, property.province].filter(Boolean).join(', ')} · {property.property_type}</span></div><span className="status-chip">Pending review</span></div>
+                  {property.description && <p className="admin-application-message">{property.description}</p>}
+                  <label className="auth-input"><span>VERIFICATION NOTE (OPTIONAL)</span><textarea className="partner-notes" rows={2} maxLength={2000} value={propertyNoteById[property.id] || ''} onChange={e => setPropertyNoteById(current => ({ ...current, [property.id]: e.target.value }))} placeholder="Record verification findings or required changes…"/></label>
+                  <div className="admin-application-actions">
+                    <button className="admin-reject-btn" onClick={() => reviewProperty(property, 'rejected')} disabled={propertyBusyId === property.id}><XCircle size={15}/> Request changes</button>
+                    <button className="primary-btn" onClick={() => reviewProperty(property, 'approved')} disabled={propertyBusyId === property.id}>{propertyBusyId === property.id ? 'Saving…' : 'Approve listing'} <CheckCircle2 size={15}/></button>
+                  </div>
+                </article>
+              ))}
+            </div>
           </section>
 
           <section className="admin-ops-panel">
