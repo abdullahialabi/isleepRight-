@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(12);
+select plan(13);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -230,6 +230,18 @@ select set_config(
   true
 );
 set local role authenticated;
+
+select is(
+  public.upsert_property_calendar(
+    '30000000-0000-4000-8000-000000000040',
+    '2027-01-22',
+    '2027-01-22',
+    2,
+    1400
+  ),
+  1,
+  'property owner can update availability and rates after publication'
+);
 
 update public.properties set name = 'Unreviewed name change'
 where id = '30000000-0000-4000-8000-000000000020';
