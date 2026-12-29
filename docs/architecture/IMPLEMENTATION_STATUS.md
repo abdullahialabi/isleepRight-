@@ -2,7 +2,7 @@
 
 **Working branch:** `review/umo-access-control`  
 **Production:** unchanged  
-**Status:** architecture documented; initial database migration and privilege tests drafted in this branch; runtime authentication and authorization are not yet implemented.
+**Status:** repository implementation prepared; production Auth, database, Storage and payment services remain unconfigured.
 
 ## Confirmed deployment architecture
 
@@ -36,7 +36,7 @@ The connector does not expose the project's complete Auth provider, email/SMTP, 
 
 The branch now includes a guest account interface for email/password registration, sign-in, password-reset requests and password updates from a recovery link, plus a read-only My Bookings page scoped to the signed-in guest. It also includes live availability search through a public, server-side search RPC; an authenticated partner application form; a partner property workspace for draft listings, room types, rate plans, nightly rates and inventory; an AAL2-protected administrator workspace for partner and property review; an administrator invitation Edge Function; invitation acceptance; and an administrator TOTP enrollment/challenge/verification flow. The Supabase browser client uses only the public URL and publishable key, reads the current Auth session, and includes sign-out. The `.env.example` file documents the two public variables; no real credentials are committed.
 
-These flows are repository implementations only. They are not operational until the database migration is applied after staging validation, the correct Supabase Auth settings are verified, frontend environment variables are configured, the invitation Edge Function is deployed with its server-side secrets and origin allowlist, and an initial administrator is bootstrapped securely. The hold-expiry scheduler, payment-provider/webhook integration, real property inventory and live guest booking UI remain outstanding.
+These flows are repository implementations only. They are not operational until the database migration is applied after staging validation, the correct Supabase Auth settings are verified, frontend environment variables are configured, the invitation Edge Function is deployed with its server-side secrets and origin allowlist, and an initial administrator is bootstrapped securely. The hold-expiry scheduler migration is prepared but not applied to the live project; payment-provider/webhook integration, real partner inventory and guest reservation creation/payment UI remain outstanding.
 
 ## Prepared database work (not applied)
 
