@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(15);
+select plan(16);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -85,6 +85,7 @@ set local role authenticated;
 select ok(public.accept_administrator_invitation(), 'verified invited user can claim their matching administrator invitation');
 select ok(public.current_user_is_administrator(), 'accepted invitation grants administrator role');
 select ok(not public.current_user_has_admin_aal2(), 'administrator role alone does not satisfy MFA assurance');
+select ok((select count(*) = 1 from public.profiles), 'administrator without AAL2 cannot use administrator read access');
 select throws_ok(
   $sql$select public.review_partner_application(gen_random_uuid(), 'approved', null)$sql$,
   'P0001',
