@@ -2,11 +2,12 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(21);
+select plan(23);
 
 select has_table('public', 'profiles', 'profiles table exists');
 select has_table('public', 'user_roles', 'user roles table exists');
 select has_table('public', 'partner_applications', 'partner applications table exists');
+select has_table('public', 'administrator_invitations', 'administrator invitations table exists');
 select has_table('public', 'organizations', 'organizations table exists');
 select has_table('public', 'organization_memberships', 'organization memberships table exists');
 select has_table('public', 'properties', 'properties table exists');
@@ -19,18 +20,18 @@ select has_table('public', 'payment_records', 'payment records table exists');
 select has_table('public', 'audit_events', 'audit events table exists');
 
 select ok(
-  (select count(*) = 13
+  (select count(*) = 14
    from pg_class c
    join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public'
      and c.relkind = 'r'
      and c.relname = any (array[
        'profiles', 'user_roles', 'partner_applications', 'organizations',
-       'organization_memberships', 'properties', 'room_types', 'inventory_days',
+       'administrator_invitations', 'organization_memberships', 'properties', 'room_types', 'inventory_days',
        'rate_plans', 'nightly_rates', 'reservations', 'payment_records', 'audit_events'
      ])
      and c.relrowsecurity),
-  'RLS is enabled on all 13 application tables'
+  'RLS is enabled on all 14 application tables'
 );
 
 select ok(
@@ -70,6 +71,19 @@ select ok(
   and not has_table_privilege('authenticated', 'public.audit_events', 'UPDATE')
   and not has_table_privilege('authenticated', 'public.audit_events', 'DELETE'),
   'clients cannot write or delete audit events'
+);
+
+select ok(
+  not has_table_privilege('anon', 'public.administrator_invitations', 'SELECT')
+  and not has_table_privilege('authenticated', 'public.administrator_invitations', 'SELECT')
+  and not has_table_privilege('authenticated', 'public.administrator_invitations', 'INSERT'),
+  'administrator invitations are not exposed to browser roles'
+);
+
+select ok(
+  not has_function_privilege('anon', 'public.review_partner_application(uuid,public.application_status,text)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.review_partner_application(uuid,public.application_status,text)', 'EXECUTE'),
+  'partner review RPC is available to authenticated users but denied to anonymous users'
 );
 
 select ok(
