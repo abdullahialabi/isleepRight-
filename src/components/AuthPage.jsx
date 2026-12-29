@@ -122,10 +122,12 @@ export default function AuthPage({ session, recoveryMode = false, onBack, onSign
               <div><UserRound size={17}/><input value={name} onChange={e => setName(e.target.value)} placeholder="Full name" autoComplete="name" required/></div>
             </label>
           )}
-          <label className="auth-input">
-            <span>EMAIL ADDRESS</span>
-            <div><Mail size={17}/><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required/></div>
-          </label>
+          {mode !== 'update_password' && (
+            <label className="auth-input">
+              <span>EMAIL ADDRESS</span>
+              <div><Mail size={17}/><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required/></div>
+            </label>
+          )}
           {mode !== 'forgot_password' && (
             <label className="auth-input">
               <span>PASSWORD</span>
