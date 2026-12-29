@@ -190,10 +190,10 @@ export default function PropertyInventoryManager({ property, canManage, editable
           <div className="property-mini-grid">
             <label className="auth-input"><span>FROM DATE</span><input type="date" value={inventoryForm.start_date} onChange={e => setInventoryForm(current => ({ ...current, start_date: e.target.value }))} required/></label>
             <label className="auth-input"><span>TO DATE (INCLUSIVE)</span><input type="date" value={inventoryForm.end_date} onChange={e => setInventoryForm(current => ({ ...current, end_date: e.target.value }))} required/></label>
-            <label className="auth-input"><span>ROOMS AVAILABLE PER NIGHT</span><input type="number" min="1" max="1000" value={inventoryForm.quantity_total} onChange={e => setInventoryForm(current => ({ ...current, quantity_total: e.target.value }))} required/></label>
+            <label className="auth-input"><span>ROOMS AVAILABLE PER NIGHT</span><input type="number" min="0" max="1000" value={inventoryForm.quantity_total} onChange={e => setInventoryForm(current => ({ ...current, quantity_total: e.target.value }))} required/></label>
             <label className="auth-input"><span>NIGHTLY PRICE</span><input type="number" min="0.01" step="0.01" value={inventoryForm.amount} onChange={e => setInventoryForm(current => ({ ...current, amount: e.target.value }))} placeholder="e.g. 950.00" required/></label>
           </div>
-          <p className="muted">This sets the same room quantity and nightly price for every date in the selected range. Existing reserved room counts are preserved.</p>
+          <p className="muted">This sets the same room quantity and nightly price for every date in the selected range. Set rooms to 0 to close dates; existing reserved room counts are preserved.</p>
           <button className="primary-btn" type="submit" disabled={busy}>{busy ? 'Saving calendar…' : 'Save availability & rates'} <CheckCircle2 size={15}/></button>
         </form>
       )}
