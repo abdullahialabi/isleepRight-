@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(17);
+select plan(19);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -30,6 +30,18 @@ values
     now(),
     '{"provider":"email","providers":["email"]}'::jsonb,
     '{"display_name":"Guest B","role":"partner"}'::jsonb,
+    now(),
+    now()
+  ),
+  (
+    '10000000-0000-4000-8000-000000000003',
+    'authenticated',
+    'authenticated',
+    'rls-unverified@example.test',
+    '',
+    null,
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    '{"display_name":"Unverified Guest"}'::jsonb,
     now(),
     now()
   );
