@@ -41,21 +41,13 @@ This SQL has **not** been applied to the live Supabase project. It still require
 ## Required implementation sequence
 
 1. Inspect and record the existing Supabase Auth settings: enabled providers, email confirmation, SMTP/delivery, redirect allowlists, rate limits/CAPTCHA and MFA policy.
-2. Reconfirm the database baseline immediately before applying any migration. The current read-only inspection found no application schema, migration history, Storage buckets or Edge Functions.
-3. Validate the prepared migration and pgTAP tests on a disposable/staging database, then review the data model and RLS policies. The migration is a draft, not a production change.
-4. Design the initial schema and migration for:
-   - an application profile for each new Auth user;
-   - trusted assignment of exactly the `guest` role at signup, regardless of browser input or user-editable metadata;
-   - client restrictions preventing role-assignment inserts, updates or deletes;
-   - partner applications as separate reviewable records;
-   - no partner privileges while an application is pending or rejected;
-   - an audit trail for approval decisions and privileged actions;
-   - row ownership and approved partner/administrator permissions enforced by RLS.
-5. Implement partner approval and administrator invitations as trusted, authenticated server-side operations. Verify administrator MFA/AAL2 for sensitive operations.
-6. Add the Supabase client to the React application using only the publishable key and public project URL. Keep secret/service-role keys out of Vite variables and browser bundles.
-7. Implement sign-up, email confirmation, sign-in, recovery, sign-out, partner application and status screens.
-8. Add automated tests for browser-supplied role escalation, user-metadata tampering, cross-user reads/writes, partner organisation isolation, pending partner access, unauthorised approval and MFA-gated administrator actions.
-9. Verify database policies and Supabase security issues/advisors before staging deployment. Production deployment requires a separate release review.
+2. Reconfirm the database baseline immediately before applying any migration.
+3. Validate the prepared migration and pgTAP tests on a disposable/staging database; review the data model and RLS policies before applying them to the project.
+4. Implement partner approval and administrator invitations as trusted, authenticated server-side operations. Verify administrator MFA/AAL2 for sensitive operations.
+5. Add the Supabase client to the React application using only the publishable key and public project URL. Keep secret/service-role keys out of Vite variables and browser bundles.
+6. Implement sign-up, email confirmation, sign-in, recovery, sign-out, partner application and status screens.
+7. Add automated tests for browser-supplied role escalation, user-metadata tampering, cross-user reads/writes, partner organisation isolation, pending partner access, unauthorised approval and MFA-gated administrator actions.
+8. Verify database policies and Supabase security issues/advisors before staging deployment. Production deployment requires a separate release review.
 
 ## Current verified repository state
 
