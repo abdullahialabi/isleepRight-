@@ -121,14 +121,6 @@ select ok(
 );
 
 select ok(
-  (select bool_and(quantity_reserved = 1)
-   from public.inventory_days
-   where room_type_id = '20000000-0000-4000-8000-000000000030'
-     and stay_date in ('2027-01-15', '2027-01-16')),
-  'reservation atomically holds every night in the requested stay'
-);
-
-select ok(
   (select count(*) = 0
    from public.search_available_properties('2027-01-15', '2027-01-17', 2::smallint, 0::smallint, 'Cape Town')),
   'public search hides inventory after the last room is held'
@@ -165,6 +157,15 @@ select throws_ok(
 );
 
 reset role;
+
+select ok(
+  (select bool_and(quantity_reserved = 1)
+   from public.inventory_days
+   where room_type_id = '20000000-0000-4000-8000-000000000030'
+     and stay_date in ('2027-01-15', '2027-01-16')),
+  'reservation atomically holds every night in the requested stay'
+);
+
 update public.reservations
 set hold_expires_at = now() - interval '1 minute'
 where guest_id = '20000000-0000-4000-8000-000000000001';
