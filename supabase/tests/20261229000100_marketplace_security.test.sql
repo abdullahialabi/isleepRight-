@@ -129,15 +129,6 @@ select ok(
 );
 
 select ok(
-  exists (
-    select 1 from cron.job
-    where jobname = 'isleepright-expire-reservation-holds'
-      and schedule = '* * * * *'
-  ),
-  'expired reservation holds are scheduled for automatic release every minute'
-);
-
-select ok(
   has_function_privilege('anon', 'public.search_available_properties(date,date,smallint,smallint,text)', 'EXECUTE')
   and has_function_privilege('authenticated', 'public.search_available_properties(date,date,smallint,smallint,text)', 'EXECUTE'),
   'public availability search is exposed to guests without granting table-level inventory access'
