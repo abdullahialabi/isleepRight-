@@ -100,6 +100,10 @@ export default function PropertyInventoryManager({ property, canManage, editable
       setError('Choose a valid date range.');
       return;
     }
+    if (inventoryForm.start_date < new Date().toISOString().slice(0, 10)) {
+      setError('Availability cannot be created for dates in the past.');
+      return;
+    }
     if (days.length > 180) {
       setError('Please publish availability in ranges of 180 days or fewer.');
       return;
