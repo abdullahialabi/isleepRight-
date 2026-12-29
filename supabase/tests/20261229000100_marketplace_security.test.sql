@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(32);
+select plan(33);
 
 select has_table('public', 'profiles', 'profiles table exists');
 select has_table('public', 'user_roles', 'user roles table exists');
@@ -112,6 +112,12 @@ select ok(
   and not has_function_privilege('anon', 'public.current_user_is_administrator()', 'EXECUTE')
   and not has_function_privilege('anon', 'public.current_user_has_admin_aal2()', 'EXECUTE'),
   'administrator status helpers are not exposed to anonymous users'
+);
+
+select ok(
+  has_function_privilege('anon', 'public.search_available_properties(date,date,smallint,smallint,text)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.search_available_properties(date,date,smallint,smallint,text)', 'EXECUTE'),
+  'public availability search is exposed to guests without granting table-level inventory access'
 );
 
 select ok(
