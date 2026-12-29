@@ -1022,7 +1022,7 @@ create policy properties_read_published on public.properties
   using ((status = 'active' and is_published = true) or private.can_manage_property(id) or private.has_admin_aal2());
 create policy properties_insert_for_org on public.properties
   for insert to authenticated
-  with check (private.is_org_member(organization_id, 'owner') or private.is_org_member(organization_id, 'manager'));
+  with check (private.is_verified_user() and (private.is_org_member(organization_id, 'owner') or private.is_org_member(organization_id, 'manager')));
 create policy properties_update_for_org on public.properties
   for update to authenticated
   using (private.can_manage_property_settings(id) and private.is_verified_user() and status in ('draft', 'rejected'))
@@ -1051,18 +1051,21 @@ create policy room_types_update_for_partner on public.room_types
   )
   with check (
     private.can_manage_property_settings(property_id)
+    and private.is_verified_user()
     and exists (select 1 from public.properties p where p.id = property_id and p.status in ('draft', 'rejected'))
   );
 
 create policy inventory_manage_for_partner on public.inventory_days
   for all to authenticated
   using (
-    exists (select 1 from public.room_types rt where rt.id = room_type_id and private.can_manage_property(rt.property_id))
-    or private.has_admin_aal2()
+    private.is_verified_user()
+    and (exists (select 1 from public.room_types rt where rt.id = room_type_id and private.can_manage_property(rt.property_id))
+    or private.has_admin_aal2())
   )
   with check (
-    exists (select 1 from public.room_types rt where rt.id = room_type_id and private.can_manage_property(rt.property_id))
-    or private.has_admin_aal2()
+    private.is_verified_user()
+    and (exists (select 1 from public.room_types rt where rt.id = room_type_id and private.can_manage_property(rt.property_id))
+    or private.has_admin_aal2())
   );
 
 create policy rate_plans_read_published_or_partner on public.rate_plans
@@ -1076,16 +1079,19 @@ create policy rate_plans_insert_for_partner on public.rate_plans
   for insert to authenticated
   with check (
     private.can_manage_property_settings(property_id)
+    and private.is_verified_user()
     and exists (select 1 from public.properties p where p.id = property_id and p.status in ('draft', 'rejected'))
   );
 create policy rate_plans_update_for_partner on public.rate_plans
   for update to authenticated
   using (
     private.can_manage_property_settings(property_id)
+    and private.is_verified_user()
     and exists (select 1 from public.properties p where p.id = property_id and p.status in ('draft', 'rejected'))
   )
   with check (
     private.can_manage_property_settings(property_id)
+    and private.is_verified_user()
     and exists (select 1 from public.properties p where p.id = property_id and p.status in ('draft', 'rejected'))
   );
 
@@ -1113,7 +1119,7 @@ create policy nightly_rates_insert_for_partner on public.nightly_rates
 create policy nightly_rates_update_for_partner on public.nightly_rates
   for update to authenticated
   using (
-    exists (select 1 from public.rate_plans rp where rp.id = rate_plan_id and private.can_manage_property_settings(rp.property_id))
+    exists (select 1 from public.rate_plans rp where rp.id = rate_plan_id and private.can_manage_property_settings(rp.property_id) and private.is_verified_user())
   )
   with check (
     exists (select 1 from public.rate_plans rp where rp.id = rate_plan_id and private.can_manage_property_settings(rp.property_id))
