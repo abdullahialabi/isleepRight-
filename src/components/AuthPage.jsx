@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, LockKeyhole, Mail, ShieldCheck, UserRound } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase.js';
 
-export default function AuthPage({ session, recoveryMode = false, onBack, onSignOut, onAdmin }) {
+export default function AuthPage({ session, recoveryMode = false, onBack, onSignOut, onAdmin, onRecoveryComplete }) {
   const [mode, setMode] = useState('sign_in');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -150,6 +150,7 @@ export default function AuthPage({ session, recoveryMode = false, onBack, onSign
         await client.auth.signOut();
         setPassword('');
         setMode('sign_in');
+        onRecoveryComplete?.();
         setMessage('Your password has been updated. Sign in with your new password.');
       } else if (mode === 'forgot_password') {
         const { error: authError } = await client.auth.resetPasswordForEmail(email.trim(), {
@@ -255,7 +256,7 @@ export default function AuthPage({ session, recoveryMode = false, onBack, onSign
           </>}
           {mode === 'sign_up' && <span>Already registered? <button onClick={() => changeMode('sign_in')}>Sign in</button></span>}
           {mode === 'forgot_password' && <span>Remembered it? <button onClick={() => changeMode('sign_in')}>Back to sign in</button></span>}
-          {mode === 'update_password' && <span><button onClick={() => changeMode('sign_in')}>Cancel password reset</button></span>}
+          {mode === 'update_password' && <span><button onClick={() => { changeMode('sign_in'); onRecoveryComplete?.(); }}>Cancel password reset</button></span>}
         </div>
         <div className="auth-footnote">Guest registration only. Property partner access is reviewed separately; administrator accounts are invitation-only.</div>
       </section>
