@@ -107,8 +107,8 @@ select throws_ok(
   'reservation rejects a guest count above the room capacity'
 );
 
-create temporary table first_hold_result on commit drop as
-select * from public.create_reservation(
+select set_config('test.reservation_id', reservation_id::text, true)
+from public.create_reservation(
   '20000000-0000-4000-8000-000000000020',
   '20000000-0000-4000-8000-000000000030',
   '20000000-0000-4000-8000-000000000040',
@@ -121,7 +121,9 @@ select * from public.create_reservation(
 );
 
 select ok(
-  (select total_amount = 2000 from first_hold_result),
+  (select total_amount = 2000
+   from public.reservations
+   where id = current_setting('test.reservation_id')::uuid),
   'reservation total is calculated from stored nightly rates'
 );
 
@@ -137,7 +139,7 @@ select is(
     0::smallint,
     'pgTAP booking test'
   )),
-  (select reservation_id from first_hold_result),
+  current_setting('test.reservation_id')::uuid,
   'retry with the same idempotency key returns the original reservation'
 );
 
