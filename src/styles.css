@@ -169,3 +169,79 @@
   .auth-switches { display: grid; }
   .auth-switches > span { margin-left: 0; }
 }
+
+
+/* Property partner application */
+.partner-apply-page {
+  min-height: 68vh;
+  display: grid;
+  place-items: start center;
+  padding: 56px 20px 84px;
+  background: #f6f7f8;
+}
+.partner-apply-card {
+  width: min(100%, 620px);
+  padding: 34px;
+  border: 1px solid #e7e9ec;
+  border-radius: 22px;
+  background: #fff;
+  box-shadow: 0 18px 55px rgba(14, 35, 53, .08);
+}
+.partner-apply-icon {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  margin: 0 0 22px;
+  border-radius: 14px;
+  color: #fff;
+  background: #173d52;
+}
+.partner-apply-card h1 {
+  margin: 8px 0 10px;
+  color: #122c40;
+  font-size: clamp(28px, 5vw, 36px);
+  letter-spacing: -.04em;
+}
+.partner-notes {
+  width: 100%;
+  min-height: 100px;
+  resize: vertical;
+  padding: 12px 14px;
+  border: 1px solid #dce2e7;
+  border-radius: 10px;
+  color: #19384d;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+}
+.partner-notes:focus { outline: 0; border-color: #1d5a68; box-shadow: 0 0 0 3px rgba(29, 90, 104, .1); }
+.partner-application-status {
+  margin: 22px 0 4px;
+  padding: 20px;
+  border: 1px solid #e4e9ec;
+  border-radius: 14px;
+  background: #f8fafb;
+}
+.partner-application-status.approved { background: #f0f7f2; border-color: #dcebe0; }
+.partner-status-top, .partner-history-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 14px;
+}
+.partner-status-top { color: #64727c; font-size: 12px; }
+.partner-status-top span { display: inline-flex; align-items: center; gap: 7px; }
+.partner-status-top strong { color: #1b5965; }
+.partner-application-status h3 { margin: 18px 0 6px; color: #17364c; font-size: 18px; }
+.partner-application-status p { margin: 5px 0; color: #73808a; font-size: 12px; line-height: 1.6; }
+.partner-application-history { margin-top: 26px; padding-top: 20px; border-top: 1px solid #edf0f2; }
+.partner-application-history h3 { margin: 0 0 12px; color: #17364c; font-size: 14px; }
+.partner-history-row { padding: 10px 0; border-bottom: 1px solid #f0f2f3; color: #5e6c77; font-size: 12px; }
+.partner-history-row strong { color: #1b5965; }
+.partner-apply-card .auth-footnote { display: flex; align-items: flex-start; gap: 8px; }
+.partner-apply-card .auth-footnote svg { flex: 0 0 auto; }
+@media (max-width: 540px) {
+  .partner-apply-page { padding: 34px 14px 54px; }
+  .partner-apply-card { padding: 25px 20px; border-radius: 16px; }
+}
