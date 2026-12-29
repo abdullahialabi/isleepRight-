@@ -255,6 +255,35 @@ as $$
   );
 $$;
 
+create or replace function private.can_manage_property_settings(target_property uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $
+  select exists (
+    select 1
+    from public.properties p
+    where p.id = target_property
+      and (
+        private.is_org_member(p.organization_id, 'owner')
+        or private.is_org_member(p.organization_id, 'manager')
+      )
+  );
+$;
+
+create or replace function private.touch_updated_at()
+returns trigger
+language plpgsql
+set search_path = ''
+as $
+begin
+  new.updated_at = now();
+  return new;
+end;
+$;
+
 create or replace function private.handle_new_auth_user()
 returns trigger
 language plpgsql
@@ -279,6 +308,29 @@ $$;
 create trigger on_auth_user_created
   after insert on auth.users
   for each row execute function private.handle_new_auth_user();
+
+create trigger profiles_touch_updated_at before update on public.profiles
+  for each row execute function private.touch_updated_at();
+create trigger partner_applications_touch_updated_at before update on public.partner_applications
+  for each row execute function private.touch_updated_at();
+create trigger organizations_touch_updated_at before update on public.organizations
+  for each row execute function private.touch_updated_at();
+create trigger organization_memberships_touch_updated_at before update on public.organization_memberships
+  for each row execute function private.touch_updated_at();
+create trigger properties_touch_updated_at before update on public.properties
+  for each row execute function private.touch_updated_at();
+create trigger room_types_touch_updated_at before update on public.room_types
+  for each row execute function private.touch_updated_at();
+create trigger inventory_days_touch_updated_at before update on public.inventory_days
+  for each row execute function private.touch_updated_at();
+create trigger rate_plans_touch_updated_at before update on public.rate_plans
+  for each row execute function private.touch_updated_at();
+create trigger nightly_rates_touch_updated_at before update on public.nightly_rates
+  for each row execute function private.touch_updated_at();
+create trigger reservations_touch_updated_at before update on public.reservations
+  for each row execute function private.touch_updated_at();
+create trigger payment_records_touch_updated_at before update on public.payment_records
+  for each row execute function private.touch_updated_at();
 
 alter table public.profiles enable row level security;
 alter table public.user_roles enable row level security;
@@ -323,8 +375,8 @@ create policy properties_insert_for_org on public.properties
   with check (private.is_org_member(organization_id, 'owner') or private.is_org_member(organization_id, 'manager'));
 create policy properties_update_for_org on public.properties
   for update to authenticated
-  using (private.can_manage_property(id))
-  with check (private.can_manage_property(id));
+  using (private.can_manage_property_settings(id))
+  with check (private.can_manage_property_settings(id));
 
 create policy room_types_read_published_or_partner on public.room_types
   for select to anon, authenticated
@@ -335,11 +387,11 @@ create policy room_types_read_published_or_partner on public.room_types
   );
 create policy room_types_insert_for_partner on public.room_types
   for insert to authenticated
-  with check (private.can_manage_property(property_id));
+  with check (private.can_manage_property_settings(property_id));
 create policy room_types_update_for_partner on public.room_types
   for update to authenticated
-  using (private.can_manage_property(property_id))
-  with check (private.can_manage_property(property_id));
+  using (private.can_manage_property_settings(property_id))
+  with check (private.can_manage_property_settings(property_id));
 
 create policy inventory_manage_for_partner on public.inventory_days
   for all to authenticated
@@ -361,7 +413,7 @@ create policy rate_plans_read_published_or_partner on public.rate_plans
   );
 create policy rate_plans_insert_for_partner on public.rate_plans
   for insert to authenticated
-  with check (private.can_manage_property(property_id));
+  with check (private.can_manage_property_settings(property_id));
 create policy rate_plans_update_for_partner on public.rate_plans
   for update to authenticated
   using (private.can_manage_property(property_id))
@@ -425,6 +477,7 @@ grant usage on schema private to anon, authenticated;
 grant execute on function private.has_role(public.app_role) to anon, authenticated;
 grant execute on function private.is_org_member(uuid, public.membership_role) to anon, authenticated;
 grant execute on function private.can_manage_property(uuid) to anon, authenticated;
+grant execute on function private.can_manage_property_settings(uuid) to authenticated;
 
 grant select on public.profiles to authenticated;
 grant update (display_name, phone) on public.profiles to authenticated;
