@@ -128,5 +128,22 @@ select ok(
   (select count(*) = 0 from public.partner_applications),
   'guest B cannot read guest A partner application'
 );
+reset role;
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000003', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal1"}',
+  true
+);
+set local role authenticated;
+
+select ok(not private.is_verified_user(), 'unverified email account fails verified-user check');
+select throws_ok(
+  $sql$insert into public.partner_applications (business_name) values ('Unverified Partner')$sql$,
+  '42501',
+  null,
+  'unverified email account cannot submit a partner application'
+);
+
 select * from finish();
 rollback;
