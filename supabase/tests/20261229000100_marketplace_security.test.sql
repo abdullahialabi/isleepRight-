@@ -1,6 +1,8 @@
 begin;
 
-select plan(20);
+create extension if not exists pgtap with schema extensions;
+
+select plan(21);
 
 select has_table('public', 'profiles', 'profiles table exists');
 select has_table('public', 'user_roles', 'user roles table exists');
@@ -22,6 +24,11 @@ select ok(
    join pg_namespace n on n.oid = c.relnamespace
    where n.nspname = 'public'
      and c.relkind = 'r'
+     and c.relname = any (array[
+       'profiles', 'user_roles', 'partner_applications', 'organizations',
+       'organization_memberships', 'properties', 'room_types', 'inventory_days',
+       'rate_plans', 'nightly_rates', 'reservations', 'payment_records', 'audit_events'
+     ])
      and c.relrowsecurity),
   'RLS is enabled on all 13 application tables'
 );
