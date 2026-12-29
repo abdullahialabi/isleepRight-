@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(35);
+select plan(36);
 
 select has_table('public', 'profiles', 'profiles table exists');
 select has_table('public', 'user_roles', 'user roles table exists');
@@ -106,6 +106,12 @@ select ok(
   and not has_function_privilege('anon', 'private.touch_updated_at()', 'EXECUTE')
   and not has_function_privilege('authenticated', 'private.handle_new_auth_user()', 'EXECUTE'),
   'private helper functions are restricted to the roles that need them'
+);
+
+select ok(
+  has_function_privilege('authenticated', 'public.upsert_property_calendar(uuid,date,date,integer,numeric)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.upsert_property_calendar(uuid,date,date,integer,numeric)', 'EXECUTE'),
+  'partner calendar update RPC is available only to authenticated users'
 );
 
 select ok(
