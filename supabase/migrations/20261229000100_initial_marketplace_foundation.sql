@@ -30,6 +30,19 @@ create table public.user_roles (
   primary key (user_id, role)
 );
 
+create table public.administrator_invitations (
+  id uuid primary key default gen_random_uuid(),
+  email_normalized text not null unique,
+  invited_by uuid not null references auth.users(id) on delete restrict,
+  expires_at timestamptz not null,
+  accepted_user_id uuid references auth.users(id) on delete set null,
+  accepted_at timestamptz,
+  revoked_at timestamptz,
+  created_at timestamptz not null default now(),
+  check (email_normalized = lower(trim(email_normalized))),
+  check (accepted_at is null or accepted_user_id is not null)
+);
+
 create table public.partner_applications (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
@@ -296,6 +309,103 @@ begin
 end;
 $fn$;
 
+create or replace function public.review_partner_application(
+  p_application_id uuid,
+  p_decision public.application_status,
+  p_decision_note text default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+declare
+  application_row public.partner_applications%rowtype;
+  new_organization_id uuid;
+begin
+  if (select auth.uid()) is null then
+    raise exception 'Authentication required';
+  end if;
+
+  if not private.has_role('administrator')
+     or coalesce((select auth.jwt() ->> 'aal'), 'aal1') <> 'aal2' then
+    raise exception 'Administrator MFA (AAL2) is required';
+  end if;
+
+  if p_decision not in ('approved', 'rejected') then
+    raise exception 'Decision must be approved or rejected';
+  end if;
+
+  select * into application_row
+  from public.partner_applications
+  where id = p_application_id
+  for update;
+
+  if not found then
+    raise exception 'Partner application not found';
+  end if;
+
+  if application_row.status not in ('submitted', 'under_review') then
+    raise exception 'Partner application is not awaiting review';
+  end if;
+
+  update public.partner_applications
+  set status = p_decision,
+      reviewed_at = now(),
+      reviewed_by = (select auth.uid()),
+      decision_note = left(nullif(trim(coalesce(p_decision_note, '')), ''), 2000)
+  where id = p_application_id;
+
+  if p_decision = 'approved' then
+    insert into public.organizations (legal_name, display_name, registration_number, status)
+    values (
+      application_row.business_name,
+      application_row.business_name,
+      application_row.registration_number,
+      'active'
+    )
+    returning id into new_organization_id;
+
+    insert into public.organization_memberships (
+      organization_id, user_id, role, status, invited_by
+    )
+    values (
+      new_organization_id, application_row.user_id, 'owner', 'active', (select auth.uid())
+    );
+
+    insert into public.user_roles (user_id, role, granted_by)
+    values (application_row.user_id, 'partner', (select auth.uid()))
+    on conflict (user_id, role) do nothing;
+
+    insert into public.audit_events (
+      actor_user_id, action, target_type, target_id, metadata
+    )
+    values (
+      (select auth.uid()),
+      'partner_application_approved',
+      'partner_application',
+      p_application_id::text,
+      jsonb_build_object('organization_id', new_organization_id)
+    );
+
+    return new_organization_id;
+  end if;
+
+  insert into public.audit_events (
+    actor_user_id, action, target_type, target_id, metadata
+  )
+  values (
+    (select auth.uid()),
+    'partner_application_rejected',
+    'partner_application',
+    p_application_id::text,
+    jsonb_build_object('decision_note', left(coalesce(p_decision_note, ''), 2000))
+  );
+
+  return null;
+end;
+$fn$;
+
 create or replace function private.handle_new_auth_user()
 returns trigger
 language plpgsql
@@ -346,6 +456,7 @@ create trigger payment_records_touch_updated_at before update on public.payment_
 
 alter table public.profiles enable row level security;
 alter table public.user_roles enable row level security;
+alter table public.administrator_invitations enable row level security;
 alter table public.partner_applications enable row level security;
 alter table public.organizations enable row level security;
 alter table public.organization_memberships enable row level security;
@@ -483,6 +594,8 @@ grant execute on function private.has_role(public.app_role) to anon, authenticat
 grant execute on function private.is_org_member(uuid, public.membership_role) to anon, authenticated;
 grant execute on function private.can_manage_property(uuid) to anon, authenticated;
 grant execute on function private.can_manage_property_settings(uuid) to authenticated;
+revoke all on function public.review_partner_application(uuid, public.application_status, text) from public, anon, authenticated;
+grant execute on function public.review_partner_application(uuid, public.application_status, text) to authenticated;
 
 grant select on public.profiles to authenticated;
 grant update (display_name, phone) on public.profiles to authenticated;
@@ -517,7 +630,7 @@ grant update (amount) on public.nightly_rates to authenticated;
 
 grant select on public.reservations, public.payment_records to authenticated;
 
-revoke all on public.user_roles, public.audit_events from anon, authenticated;
+revoke all on public.user_roles, public.administrator_invitations, public.audit_events from anon, authenticated;
 revoke all on all tables in schema private from public, anon, authenticated;
 
 -- The Supabase service_role bypasses RLS and is reserved for trusted server-side workflows.
