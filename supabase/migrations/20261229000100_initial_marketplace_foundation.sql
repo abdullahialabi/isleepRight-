@@ -1276,6 +1276,7 @@ create policy payments_read_guest_or_admin on public.payment_records
 -- audit insertion, deletes, inventory reservation-count changes or privileged status changes.
 revoke all on all tables in schema public from anon, authenticated;
 revoke all on schema private from public, anon, authenticated;
+revoke execute on all functions in schema private from public, anon, authenticated;
 grant usage on schema private to anon, authenticated;
 grant execute on function private.has_role(public.app_role) to anon, authenticated;
 grant execute on function private.has_admin_aal2() to anon, authenticated;
