@@ -1,21 +1,20 @@
 # iSleepRight
 
-Updated iSleepRight website prototype: navy and gold visual direction, responsive homepage, guest booking experience, and provider/admin preview screens.
+iSleepRight is a South Africa-first accommodation marketplace prototype.
 
-> **Release status:** this repository currently contains a product preview. Authentication, authorization, live inventory, bookings and payments are not yet verified as operational. Do not treat preview screens as secure workspaces.
+> **Release status:** the current frontend is a product preview. Authentication, authorization, live inventory, reservations and payments are not yet operational. Do not treat preview screens as secure workspaces or verified accommodation listings.
 
 ## Architecture
 
-- Cloudflare hosts the existing Vite/React frontend.
-- Supabase Auth owns identity, password handling, email confirmation, recovery, sessions and MFA.
-- Supabase Postgres stores application data and role assignments.
-- RLS enforces row-level ownership and role/approval boundaries.
-- Public sign-ups receive only the `guest` role. Partner applications are separate reviewable records. Partner privileges are granted only by an authorized approval action. Administrator access is invitation-only.
-- Never accept browser-supplied roles or use user-editable metadata for authorization.
-- Never expose Supabase secret/service-role keys in frontend code.
-- Do not introduce Cloudflare D1 for authentication.
+- Supabase Auth owns identity, sessions, email verification and recovery.
+- Supabase Postgres stores application data; Row Level Security (RLS) enforces access boundaries.
+- Cloudflare hosts the frontend and may run trusted server-side endpoints and integrations.
+- Cloudflare D1 is not used for application identity or core application data.
+- Public sign-ups receive guest access only. Partner applications do not grant privileges until approved. Administrator access is invitation-only and requires MFA.
+- Never trust browser-supplied roles or user-editable metadata for authorization.
+- Never expose Supabase secret/service-role credentials in frontend code.
 
-See [Authentication & Access Control](docs/architecture/AUTHENTICATION.md) and [Implementation Status](docs/architecture/IMPLEMENTATION_STATUS.md).
+See [the architecture decision](docs/architecture/ARCHITECTURE_DECISION_SUPABASE.md), [Authentication & Access Control](docs/architecture/AUTHENTICATION.md), and [Implementation Status](docs/architecture/IMPLEMENTATION_STATUS.md).
 
 ## Run locally
 
@@ -30,4 +29,4 @@ npm run dev
 npm run build
 ```
 
-The production build is generated in `dist/` for Cloudflare's static asset deployment.
+The production build is generated in `dist/` for Cloudflare static hosting.
