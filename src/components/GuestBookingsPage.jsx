@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, CalendarDays, CheckCircle2, Clock3, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Clock3, ShieldCheck } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase.js';
 
 const statusLabels = {
