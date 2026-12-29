@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(16);
+select plan(17);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -91,6 +91,12 @@ select throws_ok(
   'P0001',
   'Administrator MFA (AAL2) is required',
   'administrator without AAL2 cannot approve partner applications'
+);
+select throws_ok(
+  $sql$select public.review_property_listing(gen_random_uuid(), 'approved', null)$sql$,
+  'P0001',
+  'Administrator MFA (AAL2) is required',
+  'administrator without AAL2 cannot approve property listings'
 );
 
 reset role;
