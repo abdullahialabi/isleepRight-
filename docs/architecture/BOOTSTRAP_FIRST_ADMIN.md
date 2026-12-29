@@ -17,23 +17,33 @@ Replace the placeholder with the exact email address of the approved initial adm
 ```sql
 begin;
 
-with target_user as (
-  select id
+do $bootstrap$
+declare
+  v_admin_id uuid;
+begin
+  select id into v_admin_id
   from auth.users
   where lower(email) = lower('INITIAL_ADMIN_EMAIL')
-    and email_confirmed_at is not null
-)
-insert into public.user_roles (user_id, role, granted_by)
-select id, 'administrator'::public.app_role, id
-from target_user
-on conflict (user_id, role) do nothing;
+    and email_confirmed_at is not null;
 
-insert into public.audit_events (actor_user_id, action, target_type, target_id, metadata)
-select id, 'initial_administrator_bootstrapped', 'user', id::text,
-       jsonb_build_object('method', 'controlled_out_of_band_bootstrap')
-from auth.users
-where lower(email) = lower('INITIAL_ADMIN_EMAIL')
-  and email_confirmed_at is not null;
+  if v_admin_id is null then
+    raise exception 'No verified Auth user matches INITIAL_ADMIN_EMAIL';
+  end if;
+
+  insert into public.user_roles (user_id, role, granted_by)
+  values (v_admin_id, 'administrator'::public.app_role, v_admin_id)
+  on conflict (user_id, role) do nothing;
+
+  insert into public.audit_events (actor_user_id, action, target_type, target_id, metadata)
+  values (
+    v_admin_id,
+    'initial_administrator_bootstrapped',
+    'user',
+    v_admin_id::text,
+    jsonb_build_object('method', 'controlled_out_of_band_bootstrap')
+  );
+end;
+$bootstrap$;
 
 commit;
 ```
