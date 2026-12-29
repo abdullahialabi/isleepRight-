@@ -1014,7 +1014,7 @@ begin
       and p.is_published
       and rt.max_adults >= p_adults
       and rt.max_children >= p_children
-      and (nullif(trim(coalesce(p_city, '')), '') is null or p.city ilike '%' || trim(p_city) || '%')
+      and (nullif(trim(coalesce(p_city, '')), '') is null or p.city ilike '%' || trim(p_city) || '%' or coalesce(p.province, '') ilike '%' || trim(p_city) || '%' or p.name ilike '%' || trim(p_city) || '%')
       and not exists (
         select 1
         from public.inventory_days departure_day
