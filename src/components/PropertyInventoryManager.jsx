@@ -123,31 +123,16 @@ export default function PropertyInventoryManager({ property, canManage, editable
     setError('');
     setMessage('');
     try {
-      const inventoryRows = days.map(stay_date => ({
-        room_type_id: selectedPlan.room_type_id,
-        stay_date,
-        quantity_total: Number(inventoryForm.quantity_total),
-        closed_to_arrival: false,
-        closed_to_departure: false,
-        min_nights: 1,
-      }));
-      const rateRows = days.map(stay_date => ({
-        rate_plan_id: selectedPlan.id,
-        stay_date,
-        amount: Number(inventoryForm.amount),
-      }));
+      const { data: savedDays, error: saveError } = await client.rpc('upsert_property_calendar', {
+        p_rate_plan_id: selectedPlan.id,
+        p_start_date: inventoryForm.start_date,
+        p_end_date: inventoryForm.end_date,
+        p_quantity_total: Number(inventoryForm.quantity_total),
+        p_nightly_amount: Number(inventoryForm.amount),
+      });
+      if (saveError) throw saveError;
 
-      const { error: inventoryError } = await client
-        .from('inventory_days')
-        .upsert(inventoryRows, { onConflict: 'room_type_id,stay_date' });
-      if (inventoryError) throw inventoryError;
-
-      const { error: rateError } = await client
-        .from('nightly_rates')
-        .upsert(rateRows, { onConflict: 'rate_plan_id,stay_date' });
-      if (rateError) throw rateError;
-
-      setMessage(`Availability and nightly rate published for ${days.length} dates.`);
+      setMessage(`Availability and nightly rate saved for ${Number(savedDays) || days.length} dates.`);
     } catch (err) {
       setError(err?.message || 'Availability could not be saved. Check the inventory and rate permissions.');
     } finally {
