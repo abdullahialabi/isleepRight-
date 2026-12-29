@@ -658,7 +658,7 @@ begin
   v_reservation_id := gen_random_uuid();
   v_reservation_code := 'ISR-' || upper(substr(replace(gen_random_uuid()::text, '-', ''), 1, 12));
 
-  insert into public.reservations (
+  insert into public.reservations as inserted_reservation (
     id, reservation_code, guest_id, idempotency_key, property_id, room_type_id, rate_plan_id,
     check_in, check_out, adults, children, currency, subtotal, taxes, fees,
     total_amount, status, hold_expires_at, guest_message
@@ -669,7 +669,8 @@ begin
     v_total, 'awaiting_payment', now() + interval '15 minutes', v_guest_message
   )
   on conflict (guest_id, idempotency_key) do nothing
-  returning id, reservation_code, total_amount, currency
+  returning inserted_reservation.id, inserted_reservation.reservation_code,
+            inserted_reservation.total_amount, inserted_reservation.currency
   into v_reservation_id, v_reservation_code, v_total, v_rate_currency;
 
   if not found then
