@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(11);
+select plan(15);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -64,6 +64,35 @@ select throws_ok(
 );
 
 reset role;
+
+insert into public.administrator_invitations (
+  email_normalized, invited_by, expires_at
+)
+values (
+  'rls-guest-a@example.test',
+  '10000000-0000-4000-8000-000000000002',
+  now() + interval '1 day'
+);
+
+select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000001', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}',
+  true
+);
+set local role authenticated;
+
+select ok(public.accept_administrator_invitation(), 'verified invited user can claim their matching administrator invitation');
+select ok(public.current_user_is_administrator(), 'accepted invitation grants administrator role');
+select ok(not public.current_user_has_admin_aal2(), 'administrator role alone does not satisfy MFA assurance');
+select throws_ok(
+  $select public.review_partner_application(gen_random_uuid(), 'approved', null)$,
+  'P0001',
+  'Administrator MFA (AAL2) is required',
+  'administrator without AAL2 cannot approve partner applications'
+);
+
+reset role;
 select set_config('request.jwt.claim.sub', '10000000-0000-4000-8000-000000000002', true);
 select set_config(
   'request.jwt.claims',
@@ -74,17 +103,11 @@ set local role authenticated;
 
 select ok(private.has_role('guest'), 'new public signup receives guest role regardless of metadata');
 select ok(not private.has_role('partner'), 'partner metadata cannot grant partner access');
+select ok(not public.accept_administrator_invitation(), 'an unrelated verified user cannot claim another email address invitation');
 select ok((select count(*) = 1 from public.profiles), 'guest B sees only their own profile');
 select ok(
   (select count(*) = 0 from public.partner_applications),
   'guest B cannot read guest A partner application'
 );
-select throws_ok(
-  $$select public.review_partner_application(gen_random_uuid(), 'approved', null)$$,
-  'P0001',
-  'Administrator MFA (AAL2) is required',
-  'non-administrator cannot approve a partner application'
-);
-
 select * from finish();
 rollback;
