@@ -3,6 +3,7 @@ import logo from '../i seleep right logo_edited.jpg';
 import AuthPage from './components/AuthPage.jsx';
 import PartnerApplicationPage from './components/PartnerApplicationPage.jsx';
 import AdminApplicationsPage from './components/AdminApplicationsPage.jsx';
+import PartnerWorkspacePage from './components/PartnerWorkspacePage.jsx';
 import { getSupabaseClient } from './lib/supabase.js';
 import { Search, MapPin, CalendarDays, Users, ShieldCheck, Heart, Star, ArrowRight, Menu, X, BedDouble, Wifi, Waves, Car, Coffee, CheckCircle2, LayoutDashboard, Building2, CalendarCheck, CreditCard, TrendingUp, Bell, SlidersHorizontal, ChevronDown } from 'lucide-react';
 
@@ -105,11 +106,12 @@ function App() {
 
     {page === 'auth' && <AuthPage session={session} recoveryMode={passwordRecovery} onBack={() => go('home')} onSignOut={signOut} onAdmin={() => go('admin')}/>}
 
-    {page === 'partner-apply' && <PartnerApplicationPage session={session} onBack={() => go('home')} onSignIn={() => go('auth')}/>}
+    {page === 'partner-apply' && <PartnerApplicationPage session={session} onBack={() => go('home')} onSignIn={() => go('auth')} onPartner={() => go('provider')}/>}
 
     {page === 'help' && <main className="page-wrap narrow-page"><div className="eyebrow">GUEST SUPPORT</div><h1>Help is part of the experience.</h1><p className="muted">The iSleepRight support journey is planned to include guest-property messaging, support cases, reservation changes, cancellation guidance and dispute tracking. Live support channels will be published before launch.</p><div className="booking-note"><ShieldCheck size={18}/><span>For this preview, no support case or message is submitted.</span></div><button className="primary-btn" onClick={()=>go('home')}>Back to iSleepRight</button></main>}
 
-    {page === 'provider' && <Portal title="Your property. Your business." subtitle="A clearer way to manage your stays." eyebrow="PARTNER WORKSPACE" nav={['Overview','Reservations','Properties','Rates & availability','Guest messages','Payments','Analytics']}><div className="portal-welcome"><div><div className="eyebrow">PROVIDER WORKSPACE PREVIEW</div><h2>Tools for accommodation partners.</h2><p>These modules represent the planned provider workflow. No provider account or property data is connected.</p></div><span className="status-chip">Preview only</span></div><div className="admin-columns"><div className="portal-panel"><div className="panel-head"><h3>Property and inventory</h3><span className="status-chip">Planned module</span></div><p className="muted">Property profile, room types, capacity, photos, amenities, availability calendars, blackout dates, rates, taxes, fees and cancellation policies.</p></div><div className="portal-panel"><div className="panel-head"><h3>Reservations and finance</h3><span className="status-chip">Planned module</span></div><p className="muted">Reservation changes, guest communication, invoices, payment status, commission statements, payout history and reconciliation.</p></div><div className="portal-panel"><div className="panel-head"><h3>Team and performance</h3><span className="status-chip">Planned module</span></div><p className="muted">Staff roles with least-privilege access, occupancy, revenue, cancellations, listing performance and support cases.</p></div></div></Portal>}
+    {page === 'provider' && <PartnerWorkspacePage session={session} onBack={() => go('home')} onSignIn={() => go('auth')} onApply={() => go('partner-apply')}/>}
+}
 
     {page === 'admin' && <AdminApplicationsPage session={session} onBack={() => go('home')} onAccount={() => go('auth')}/>}
 }
