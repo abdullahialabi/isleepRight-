@@ -261,7 +261,7 @@ language sql
 stable
 security definer
 set search_path = ''
-as $
+as $fn$
   select exists (
     select 1
     from public.properties p
@@ -271,18 +271,18 @@ as $
         or private.is_org_member(p.organization_id, 'manager')
       )
   );
-$;
+$fn$;
 
 create or replace function private.touch_updated_at()
 returns trigger
 language plpgsql
 set search_path = ''
-as $
+as $fn$
 begin
   new.updated_at = now();
   return new;
 end;
-$;
+$fn$;
 
 create or replace function private.handle_new_auth_user()
 returns trigger
@@ -416,8 +416,8 @@ create policy rate_plans_insert_for_partner on public.rate_plans
   with check (private.can_manage_property_settings(property_id));
 create policy rate_plans_update_for_partner on public.rate_plans
   for update to authenticated
-  using (private.can_manage_property(property_id))
-  with check (private.can_manage_property(property_id));
+  using (private.can_manage_property_settings(property_id))
+  with check (private.can_manage_property_settings(property_id));
 
 create policy nightly_rates_read_published_or_partner on public.nightly_rates
   for select to anon, authenticated
@@ -438,7 +438,7 @@ create policy nightly_rates_read_published_or_partner on public.nightly_rates
 create policy nightly_rates_insert_for_partner on public.nightly_rates
   for insert to authenticated
   with check (
-    exists (select 1 from public.rate_plans rp where rp.id = rate_plan_id and private.can_manage_property(rp.property_id))
+    exists (select 1 from public.rate_plans rp where rp.id = rate_plan_id and private.can_manage_property_settings(rp.property_id))
   );
 create policy nightly_rates_update_for_partner on public.nightly_rates
   for update to authenticated
