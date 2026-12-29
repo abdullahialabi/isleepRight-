@@ -438,6 +438,7 @@ declare
   v_rate_active boolean;
   v_available integer;
   v_closed_to_arrival boolean;
+  v_closed_to_departure boolean;
   v_min_nights smallint;
   v_max_nights smallint;
   v_stay_date date;
@@ -550,6 +551,15 @@ begin
 
     v_total := v_total + v_nightly_amount;
   end loop;
+
+  select i.closed_to_departure into v_closed_to_departure
+  from public.inventory_days i
+  where i.room_type_id = p_room_type_id
+    and i.stay_date = p_check_out;
+
+  if found and v_closed_to_departure then
+    raise exception 'Departure is not permitted on the selected check-out date';
+  end if;
 
   update public.inventory_days
   set quantity_reserved = quantity_reserved + 1
