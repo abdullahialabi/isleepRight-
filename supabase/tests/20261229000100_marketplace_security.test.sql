@@ -82,8 +82,8 @@ select ok(
 );
 
 select ok(
-  not has_function_privilege('anon', 'public.create_reservation(uuid,uuid,uuid,date,date,smallint,smallint,text)', 'EXECUTE')
-  and has_function_privilege('authenticated', 'public.create_reservation(uuid,uuid,uuid,date,date,smallint,smallint,text)', 'EXECUTE'),
+  not has_function_privilege('anon', 'public.create_reservation(uuid,uuid,uuid,date,date,smallint,uuid,smallint,text)', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.create_reservation(uuid,uuid,uuid,date,date,smallint,uuid,smallint,text)', 'EXECUTE'),
   'reservation creation is available to signed-in guests but not anonymous users'
 );
 
