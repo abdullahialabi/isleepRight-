@@ -1122,7 +1122,7 @@ create policy nightly_rates_update_for_partner on public.nightly_rates
     exists (select 1 from public.rate_plans rp where rp.id = rate_plan_id and private.can_manage_property_settings(rp.property_id) and private.is_verified_user())
   )
   with check (
-    exists (select 1 from public.rate_plans rp where rp.id = rate_plan_id and private.can_manage_property_settings(rp.property_id))
+    exists (select 1 from public.rate_plans rp where rp.id = rate_plan_id and private.can_manage_property_settings(rp.property_id) and private.is_verified_user())
   );
 
 create policy reservations_read_guest_partner_admin on public.reservations
