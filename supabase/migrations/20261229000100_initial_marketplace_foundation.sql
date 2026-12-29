@@ -1116,7 +1116,7 @@ begin
   join public.properties p on p.id = rp.property_id
   where rp.id = p_rate_plan_id
     and rp.is_active
-    and p.status in ('draft', 'rejected')
+    and p.status in ('draft', 'rejected', 'active')
     and exists (
       select 1 from public.room_types rt
       where rt.id = rp.room_type_id and rt.is_active
