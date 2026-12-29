@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(34);
+select plan(35);
 
 select has_table('public', 'profiles', 'profiles table exists');
 select has_table('public', 'user_roles', 'user roles table exists');
@@ -152,6 +152,15 @@ select ok(
   and has_table_privilege('anon', 'public.rate_plans', 'SELECT')
   and has_table_privilege('anon', 'public.nightly_rates', 'SELECT'),
   'anonymous visitors can query only the public listing surface (RLS still filters rows)'
+);
+
+select ok(
+  (select count(*) = 1
+   from cron.job
+   where jobname = 'isleepright-expire-reservation-holds'
+     and schedule = '* * * * *'
+     and command = 'select public.expire_reservation_holds();'),
+  'expired reservation holds are scheduled for automatic release'
 );
 
 select * from finish();
