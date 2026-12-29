@@ -33,7 +33,6 @@ function App() {
   const [filter, setFilter] = useState('All stays');
   const [saved, setSaved] = useState([]);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [bookingDone, setBookingDone] = useState(false);
   const [session, setSession] = useState(null);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [authReturnPage, setAuthReturnPage] = useState('home');
@@ -112,7 +111,7 @@ function App() {
       go('discover');
     }
   };
-  const openStay = (stay) => { setSelected(stay); setBookingDone(false); go('property'); };
+  const openStay = (stay) => { setSelected(stay); go('property'); };
   const toggleSaved = (id) => setSaved(old => old.includes(id) ? old.filter(x => x !== id) : [...old, id]);
 
   return <div className="app-shell">
