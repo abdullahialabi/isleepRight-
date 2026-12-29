@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import logo from '../i seleep right logo_edited.jpg';
 import AuthPage from './components/AuthPage.jsx';
+import PartnerApplicationPage from './components/PartnerApplicationPage.jsx';
 import { getSupabaseClient } from './lib/supabase.js';
 import { Search, MapPin, CalendarDays, Users, ShieldCheck, Heart, Star, ArrowRight, Menu, X, BedDouble, Wifi, Waves, Car, Coffee, CheckCircle2, LayoutDashboard, Building2, CalendarCheck, CreditCard, TrendingUp, Bell, SlidersHorizontal, ChevronDown } from 'lucide-react';
 
@@ -67,7 +68,7 @@ function App() {
         <button className={page === 'home' ? 'nav-active' : ''} onClick={() => go('home')}>Stays</button>
         <button onClick={() => go('discover')}>Destinations</button>
         <button onClick={() => go('discover')}>Deals</button>
-        <button onClick={() => go('provider')}>List your property</button>
+        <button onClick={() => go('partner-apply')}>List your property</button>
         <button onClick={() => go('help')}>Help</button>
       </nav>
       <div className="header-actions"><button className="text-btn" onClick={() => go('booking')}>My bookings</button><button className="sign-in" onClick={() => go('auth')}>{session ? 'Account' : 'Sign in'} <ArrowRight size={15}/></button></div>
@@ -80,7 +81,7 @@ function App() {
           <div className="eyebrow light"><span/> SOUTH AFRICA FIRST · STAYS WORTH REMEMBERING</div>
           <h1>Find a stay<br/><em>that feels right.</em></h1>
           <p>Discover hotels, guesthouses, apartments and more. Compare your options with clear prices and booking details before you commit.</p>
-          <div className="hero-actions"><button className="hero-primary" onClick={() => go('discover')}>Explore stays <ArrowRight size={17}/></button><button className="hero-secondary" onClick={() => go('provider')}>List your property</button></div>
+          <div className="hero-actions"><button className="hero-primary" onClick={() => go('discover')}>Explore stays <ArrowRight size={17}/></button><button className="hero-secondary" onClick={() => go('partner-apply')}>List your property</button></div>
           <div className="hero-assurance"><ShieldCheck size={16}/> Clear booking information <span/> Transparent payment terms</div>
         </div>
       </section>
@@ -99,6 +100,8 @@ function App() {
     {page === 'booking' && <main className="page-wrap narrow-page"><div className="eyebrow">YOUR JOURNEY, MADE CLEAR</div><h1>{bookingDone ? 'Preview complete.' : 'Review the booking flow.'}</h1><p className="muted">{bookingDone ? 'This is a visual state only. No reservation, invoice or payment has been created.' : 'A visual walkthrough only. Live inventory, payment processing, invoices and reservation confirmation are not connected.'}</p><div className="checkout-card"><div className="checkout-stay"><img src={selected.image} alt={selected.name}/><div><strong>{selected.name}</strong><span>{selected.place}</span><span><Star size={13} fill="currentColor"/> {selected.rating} · {selected.type}</span></div></div><div className="checkout-row"><span>Check-in</span><strong>Preview only</strong></div><div className="checkout-row"><span>Check-out</span><strong>Preview only</strong></div><div className="checkout-row"><span>Guests</span><strong>{guests}</strong></div><div className="checkout-row total"><span>Estimated nightly rate</span><strong>R{selected.price.toLocaleString('en-ZA')}</strong></div><div className="booking-note"><ShieldCheck size={18}/><span><strong>Booking preview</strong><br/>Payments, dates and live inventory are not connected.</span></div>{!bookingDone ? <button className="primary-btn full" onClick={()=>setBookingDone(true)}>Preview confirmation state <ArrowRight size={16}/></button> : <div className="success-message"><CheckCircle2/> Preview complete — no reservation or payment was created</div>}</div></main>}
 
     {page === 'auth' && <AuthPage session={session} recoveryMode={passwordRecovery} onBack={() => go('home')} onSignOut={signOut}/>}
+
+    {page === 'partner-apply' && <PartnerApplicationPage session={session} onBack={() => go('home')} onSignIn={() => go('auth')}/>}
 
     {page === 'help' && <main className="page-wrap narrow-page"><div className="eyebrow">GUEST SUPPORT</div><h1>Help is part of the experience.</h1><p className="muted">The iSleepRight support journey is planned to include guest-property messaging, support cases, reservation changes, cancellation guidance and dispute tracking. Live support channels will be published before launch.</p><div className="booking-note"><ShieldCheck size={18}/><span>For this preview, no support case or message is submitted.</span></div><button className="primary-btn" onClick={()=>go('home')}>Back to iSleepRight</button></main>}
 
