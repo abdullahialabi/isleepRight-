@@ -110,6 +110,9 @@ create table public.properties (
   longitude numeric(9,6),
   status public.property_status not null default 'draft',
   is_published boolean not null default false,
+  reviewed_at timestamptz,
+  reviewed_by uuid references auth.users(id) on delete set null,
+  verification_note text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check (latitude is null or latitude between -90 and 90),
@@ -759,6 +762,128 @@ revoke all on function public.current_user_is_administrator() from public, anon,
 grant execute on function public.current_user_is_administrator() to authenticated;
 revoke all on function public.current_user_has_admin_aal2() from public, anon, authenticated;
 grant execute on function public.current_user_has_admin_aal2() to authenticated;
+
+create or replace function public.submit_property_for_review(p_property_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+declare
+  property_row public.properties%rowtype;
+begin
+  if (select auth.uid()) is null then
+    raise exception 'Authentication required';
+  end if;
+
+  select * into property_row
+  from public.properties
+  where id = p_property_id
+  for update;
+
+  if not found then
+    raise exception 'Property not found';
+  end if;
+
+  if not private.can_manage_property_settings(p_property_id) then
+    raise exception 'Property owner or manager access required';
+  end if;
+
+  if property_row.status not in ('draft', 'rejected') then
+    raise exception 'Property is not eligible for submission';
+  end if;
+
+  update public.properties
+  set status = 'pending_review',
+      is_published = false,
+      reviewed_at = null,
+      reviewed_by = null,
+      verification_note = null
+  where id = p_property_id;
+
+  insert into public.audit_events (
+    actor_user_id, action, target_type, target_id, metadata
+  )
+  values (
+    (select auth.uid()),
+    'property_submitted_for_review',
+    'property',
+    p_property_id::text,
+    jsonb_build_object('organization_id', property_row.organization_id)
+  );
+
+  return true;
+end;
+$fn$;
+
+create or replace function public.review_property_listing(
+  p_property_id uuid,
+  p_decision text,
+  p_decision_note text default null
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+declare
+  property_row public.properties%rowtype;
+  next_status public.property_status;
+begin
+  if (select auth.uid()) is null then
+    raise exception 'Authentication required';
+  end if;
+
+  if not private.has_admin_aal2() then
+    raise exception 'Administrator MFA (AAL2) is required';
+  end if;
+
+  if p_decision not in ('approved', 'rejected') then
+    raise exception 'Decision must be approved or rejected';
+  end if;
+
+  select * into property_row
+  from public.properties
+  where id = p_property_id
+  for update;
+
+  if not found then
+    raise exception 'Property not found';
+  end if;
+
+  if property_row.status <> 'pending_review' then
+    raise exception 'Property is not awaiting review';
+  end if;
+
+  next_status := case when p_decision = 'approved' then 'active'::public.property_status else 'rejected'::public.property_status end;
+
+  update public.properties
+  set status = next_status,
+      is_published = (p_decision = 'approved'),
+      reviewed_at = now(),
+      reviewed_by = (select auth.uid()),
+      verification_note = left(nullif(trim(coalesce(p_decision_note, '')), ''), 2000)
+  where id = p_property_id;
+
+  insert into public.audit_events (
+    actor_user_id, action, target_type, target_id, metadata
+  )
+  values (
+    (select auth.uid()),
+    case when p_decision = 'approved' then 'property_listing_approved' else 'property_listing_rejected' end,
+    'property',
+    p_property_id::text,
+    jsonb_build_object('decision_note', left(coalesce(p_decision_note, ''), 2000))
+  );
+
+  return true;
+end;
+$fn$;
+
+revoke all on function public.submit_property_for_review(uuid) from public, anon, authenticated;
+grant execute on function public.submit_property_for_review(uuid) to authenticated;
+revoke all on function public.review_property_listing(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.review_property_listing(uuid, text, text) to authenticated;
 
 create or replace function private.handle_new_auth_user()
 returns trigger
