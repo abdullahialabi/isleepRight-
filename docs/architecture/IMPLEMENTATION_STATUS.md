@@ -32,6 +32,12 @@ Read-only inspection on 2026-12-29 established:
 
 The connector does not expose the project's complete Auth provider, email/SMTP, redirect allowlist, CAPTCHA or MFA configuration. The currently open browser dashboard is signed into a different organisation context, so it is not safe to infer iSleepRight's settings from that page. Those settings must be inspected in the correct Supabase organisation before public authentication is implemented. No database, Auth, Storage, Edge Function, billing or production changes have been made.
 
+## Prepared application work
+
+The branch now includes a guest account interface for email/password registration, sign-in, password-reset requests and password updates from a recovery link. It uses the Supabase browser client with only the public URL and publishable key, reads the current Auth session, and includes sign-out. The `.env.example` file documents the two public variables; no real credentials are committed.
+
+The account UI is not operational until the correct Supabase Auth settings and frontend environment variables are configured. Partner onboarding, administrator invitation/MFA and live booking flows remain future implementation milestones.
+
 ## Prepared database work (not applied)
 
 The branch now contains `supabase/migrations/20261229000100_initial_marketplace_foundation.sql` and a pgTAP privilege test at `supabase/tests/20261229000100_marketplace_security.test.sql`. The migration drafts profiles, server-managed roles, partner applications, organisations/memberships, properties, room types, daily inventory, rate plans, nightly rates, reservations, payment records and audit events. It enables RLS and limits client grants so guests cannot assign roles, partners cannot approve/publish properties or alter reserved inventory, and clients cannot directly create or mutate reservation/payment state.
