@@ -257,7 +257,8 @@ stable
 security definer
 set search_path = ''
 as $fn$
-  select private.has_admin_aal2();
+  select private.has_role('administrator')
+    and coalesce((select auth.jwt() ->> 'aal'), 'aal1') = 'aal2';
 $fn$;
 
 create or replace function private.is_org_member(target_org uuid, required_role public.membership_role default null)
