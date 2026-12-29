@@ -877,7 +877,7 @@ create policy inventory_manage_for_partner on public.inventory_days
   )
   with check (
     exists (select 1 from public.room_types rt where rt.id = room_type_id and private.can_manage_property(rt.property_id))
-    or private.has_role('administrator')
+    or private.has_admin_aal2()
   );
 
 create policy rate_plans_read_published_or_partner on public.rate_plans
@@ -885,7 +885,7 @@ create policy rate_plans_read_published_or_partner on public.rate_plans
   using (
     exists (select 1 from public.properties p where p.id = property_id and p.status = 'active' and p.is_published)
     or private.can_manage_property(property_id)
-    or private.has_role('administrator')
+    or private.has_admin_aal2()
   );
 create policy rate_plans_insert_for_partner on public.rate_plans
   for insert to authenticated
@@ -909,7 +909,7 @@ create policy nightly_rates_read_published_or_partner on public.nightly_rates
       select 1 from public.rate_plans rp
       where rp.id = rate_plan_id and private.can_manage_property(rp.property_id)
     )
-    or private.has_role('administrator')
+    or private.has_admin_aal2()
   );
 create policy nightly_rates_insert_for_partner on public.nightly_rates
   for insert to authenticated
@@ -929,7 +929,7 @@ create policy reservations_read_guest_partner_admin on public.reservations
   for select to authenticated
   using (
     guest_id = (select auth.uid())
-    or private.has_role('administrator')
+    or private.has_admin_aal2()
     or private.can_manage_property(property_id)
   );
 
