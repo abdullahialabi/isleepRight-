@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(7);
+select plan(9);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -32,6 +32,18 @@ values
     '{"display_name":"Property Partner"}'::jsonb,
     now(),
     now()
+  ),
+  (
+    '30000000-0000-4000-8000-000000000003',
+    'authenticated',
+    'authenticated',
+    'property-staff@example.test',
+    '',
+    now(),
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    '{"display_name":"Property Staff"}'::jsonb,
+    now(),
+    now()
   );
 
 insert into public.administrator_invitations (
@@ -52,12 +64,9 @@ values (
 );
 
 insert into public.organization_memberships (organization_id, user_id, role, status)
-values (
-  '30000000-0000-4000-8000-000000000010',
-  '30000000-0000-4000-8000-000000000002',
-  'owner',
-  'active'
-);
+values
+  ('30000000-0000-4000-8000-000000000010', '30000000-0000-4000-8000-000000000002', 'owner', 'active'),
+  ('30000000-0000-4000-8000-000000000010', '30000000-0000-4000-8000-000000000003', 'staff', 'active');
 
 insert into public.properties (
   id, organization_id, name, slug, property_type, city, status, is_published
@@ -172,6 +181,35 @@ where id = '30000000-0000-4000-8000-000000000020';
 select ok(
   (select name = 'Review Test House' from public.properties where id = '30000000-0000-4000-8000-000000000020'),
   'partner cannot directly change a published listing without a new review'
+);
+
+reset role;
+select set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000003', true);
+select set_config(
+  'request.jwt.claims',
+  '{"sub":"30000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal1"}',
+  true
+);
+set local role authenticated;
+
+select is(
+  (with changed as (
+    update public.inventory_days
+    set quantity_total = 9
+    where room_type_id = '30000000-0000-4000-8000-000000000030'
+      and stay_date = '2027-01-20'
+    returning 1
+  ) select count(*)::integer from changed),
+  0,
+  'staff cannot change property inventory'
+);
+
+select throws_ok(
+  $sql$insert into public.inventory_days (room_type_id, stay_date, quantity_total)
+    values ('30000000-0000-4000-8000-000000000030', '2027-01-23', 1)$sql$,
+  '42501',
+  null,
+  'staff cannot add inventory dates'
 );
 
 select * from finish();
