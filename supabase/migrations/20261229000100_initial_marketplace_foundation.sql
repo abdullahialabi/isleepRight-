@@ -250,6 +250,16 @@ as $$
   );
 $$;
 
+create or replace function private.has_admin_aal2()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $fn$
+  select private.has_admin_aal2();
+$fn$;
+
 create or replace function private.is_org_member(target_org uuid, required_role public.membership_role default null)
 returns boolean
 language sql
@@ -330,8 +340,7 @@ begin
     raise exception 'Authentication required';
   end if;
 
-  if not private.has_role('administrator')
-     or coalesce((select auth.jwt() ->> 'aal'), 'aal1') <> 'aal2' then
+  if not private.has_admin_aal2() then
     raise exception 'Administrator MFA (AAL2) is required';
   end if;
 
@@ -815,7 +824,7 @@ alter table public.payment_records enable row level security;
 alter table public.audit_events enable row level security;
 
 create policy profiles_read_own on public.profiles
-  for select to authenticated using (id = (select auth.uid()) or private.has_role('administrator'));
+  for select to authenticated using (id = (select auth.uid()) or private.has_admin_aal2());
 create policy profiles_update_own on public.profiles
   for update to authenticated
   using (id = (select auth.uid()))
@@ -823,17 +832,17 @@ create policy profiles_update_own on public.profiles
 
 create policy partner_applications_read_own_or_admin on public.partner_applications
   for select to authenticated
-  using (user_id = (select auth.uid()) or private.has_role('administrator'));
+  using (user_id = (select auth.uid()) or private.has_admin_aal2());
 create policy partner_applications_submit_own on public.partner_applications
   for insert to authenticated
   with check (user_id = (select auth.uid()) and status = 'submitted');
 
 create policy organizations_read_member_or_admin on public.organizations
   for select to authenticated
-  using (private.is_org_member(id) or private.has_role('administrator'));
+  using (private.is_org_member(id) or private.has_admin_aal2());
 create policy memberships_read_self_or_admin on public.organization_memberships
   for select to authenticated
-  using (user_id = (select auth.uid()) or private.has_role('administrator'));
+  using (user_id = (select auth.uid()) or private.has_admin_aal2());
 
 create policy properties_read_published on public.properties
   for select to anon, authenticated
@@ -851,7 +860,7 @@ create policy room_types_read_published_or_partner on public.room_types
   using (
     exists (select 1 from public.properties p where p.id = property_id and p.status = 'active' and p.is_published)
     or private.can_manage_property(property_id)
-    or private.has_role('administrator')
+    or private.has_admin_aal2()
   );
 create policy room_types_insert_for_partner on public.room_types
   for insert to authenticated
@@ -865,7 +874,7 @@ create policy inventory_manage_for_partner on public.inventory_days
   for all to authenticated
   using (
     exists (select 1 from public.room_types rt where rt.id = room_type_id and private.can_manage_property(rt.property_id))
-    or private.has_role('administrator')
+    or private.has_admin_aal2()
   )
   with check (
     exists (select 1 from public.room_types rt where rt.id = room_type_id and private.can_manage_property(rt.property_id))
@@ -936,6 +945,7 @@ revoke all on all tables in schema public from anon, authenticated;
 revoke all on schema private from public, anon, authenticated;
 grant usage on schema private to anon, authenticated;
 grant execute on function private.has_role(public.app_role) to anon, authenticated;
+grant execute on function private.has_admin_aal2() to anon, authenticated;
 grant execute on function private.is_org_member(uuid, public.membership_role) to anon, authenticated;
 grant execute on function private.can_manage_property(uuid) to anon, authenticated;
 grant execute on function private.can_manage_property_settings(uuid) to authenticated;
