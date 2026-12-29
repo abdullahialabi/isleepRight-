@@ -40,7 +40,7 @@ The account UI is not operational until the correct Supabase Auth settings and f
 
 ## Prepared database work (not applied)
 
-The branch now contains `supabase/migrations/20261229000100_initial_marketplace_foundation.sql` and a pgTAP privilege test at `supabase/tests/20261229000100_marketplace_security.test.sql`. The migration drafts profiles, server-managed roles, partner applications, organisations/memberships, properties, room types, daily inventory, rate plans, nightly rates, reservations, payment records and audit events. It enables RLS and limits client grants so guests cannot assign roles, partners cannot approve/publish properties or alter reserved inventory, and clients cannot directly create or mutate reservation/payment state.
+The branch now contains `supabase/migrations/20261229000100_initial_marketplace_foundation.sql` and a pgTAP privilege test at `supabase/tests/20261229000100_marketplace_security.test.sql`. The migration drafts profiles, server-managed roles, partner applications, administrator invitations, organisations/memberships, properties, room types, daily inventory, rate plans, nightly rates, reservations, payment records and audit events. It enables RLS and limits client grants so guests cannot assign roles, partners cannot approve/publish properties or alter reserved inventory, and clients cannot directly create or mutate reservation/payment state. Partner application decisions use a narrowly scoped database function that requires an administrator role and AAL2.
 
 This SQL has **not** been applied to the live Supabase project. It still requires execution against a disposable/staging database, full policy tests, and review of the exact property/partner approval workflow before application to the project.
 
