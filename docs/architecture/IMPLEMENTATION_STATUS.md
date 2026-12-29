@@ -34,9 +34,9 @@ The connector does not expose the project's complete Auth provider, email/SMTP, 
 
 ## Prepared application work
 
-The branch now includes a guest account interface for email/password registration, sign-in, password-reset requests and password updates from a recovery link. It uses the Supabase browser client with only the public URL and publishable key, reads the current Auth session, and includes sign-out. The `.env.example` file documents the two public variables; no real credentials are committed.
+The branch now includes a guest account interface for email/password registration, sign-in, password-reset requests and password updates from a recovery link. It also includes an authenticated partner application form that submits only the applicant's own business details and reads their application status through RLS. The Supabase browser client uses only the public URL and publishable key, reads the current Auth session, and includes sign-out. The `.env.example` file documents the two public variables; no real credentials are committed.
 
-The account UI is not operational until the correct Supabase Auth settings and frontend environment variables are configured. Partner onboarding, administrator invitation/MFA and live booking flows remain future implementation milestones.
+The account and partner application UI are not operational until the database migration is applied after staging validation, the correct Supabase Auth settings are verified, and frontend environment variables are configured. Partner approval UI, administrator invitation/MFA and live booking/payment flows remain future implementation milestones.
 
 ## Prepared database work (not applied)
 
