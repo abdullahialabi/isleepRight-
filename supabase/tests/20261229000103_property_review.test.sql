@@ -192,14 +192,15 @@ select set_config(
 );
 set local role authenticated;
 
+with changed as (
+  update public.inventory_days
+  set quantity_total = 9
+  where room_type_id = '30000000-0000-4000-8000-000000000030'
+    and stay_date = '2027-01-20'
+  returning 1
+)
 select is(
-  (with changed as (
-    update public.inventory_days
-    set quantity_total = 9
-    where room_type_id = '30000000-0000-4000-8000-000000000030'
-      and stay_date = '2027-01-20'
-    returning 1
-  ) select count(*)::integer from changed),
+  (select count(*)::integer from changed),
   0,
   'staff cannot change property inventory'
 );
