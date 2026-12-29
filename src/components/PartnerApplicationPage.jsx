@@ -24,6 +24,7 @@ export default function PartnerApplicationPage({ session, onBack, onSignIn }) {
 
   const client = getSupabaseClient();
   const openApplication = applications.find(item => ['submitted', 'under_review'].includes(item.status));
+  const approvedApplication = applications.find(item => item.status === 'approved');
 
   useEffect(() => {
     if (!session || !client) return undefined;
@@ -112,6 +113,12 @@ export default function PartnerApplicationPage({ session, onBack, onSignIn }) {
             <h3>{openApplication.business_name}</h3>
             <p>Submitted {new Date(openApplication.submitted_at).toLocaleDateString()}</p>
             <p className="muted">Your application is in the review queue. You do not have partner workspace access yet.</p>
+          </div>
+        ) : approvedApplication ? (
+          <div className="partner-application-status approved">
+            <div className="partner-status-top"><span><CheckCircle2 size={16}/> Application status</span><strong>Approved</strong></div>
+            <h3>{approvedApplication.business_name}</h3>
+            <p>Your partner application has been approved. Partner workspace access is being prepared.</p>
           </div>
         ) : (
           <form className="auth-form" onSubmit={submit}>
