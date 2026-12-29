@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(27);
+select plan(29);
 
 select has_table('public', 'profiles', 'profiles table exists');
 select has_table('public', 'user_roles', 'user roles table exists');
@@ -92,6 +92,20 @@ select ok(
   and not has_function_privilege('authenticated', 'public.expire_reservation_holds()', 'EXECUTE')
   and not has_function_privilege('anon', 'public.expire_reservation_holds()', 'EXECUTE'),
   'reservation hold expiry is restricted to trusted server-side execution'
+);
+
+select ok(
+  has_function_privilege('authenticated', 'public.accept_administrator_invitation()', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.accept_administrator_invitation()', 'EXECUTE'),
+  'administrator invitation acceptance is available only to authenticated users'
+);
+
+select ok(
+  has_function_privilege('authenticated', 'public.current_user_is_administrator()', 'EXECUTE')
+  and has_function_privilege('authenticated', 'public.current_user_has_admin_aal2()', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.current_user_is_administrator()', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.current_user_has_admin_aal2()', 'EXECUTE'),
+  'administrator status helpers are not exposed to anonymous users'
 );
 
 select ok(
