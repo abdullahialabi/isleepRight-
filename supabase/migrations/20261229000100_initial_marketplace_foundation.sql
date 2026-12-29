@@ -660,6 +660,97 @@ grant execute on function public.create_reservation(uuid, uuid, uuid, date, date
 revoke all on function public.expire_reservation_holds() from public, anon, authenticated;
 grant execute on function public.expire_reservation_holds() to service_role;
 
+create or replace function public.accept_administrator_invitation()
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+declare
+  v_user_id uuid;
+  v_email text;
+  invitation_row public.administrator_invitations%rowtype;
+begin
+  v_user_id := (select auth.uid());
+  if v_user_id is null then
+    raise exception 'Authentication required';
+  end if;
+
+  select lower(trim(u.email))
+    into v_email
+  from auth.users u
+  where u.id = v_user_id
+    and u.email_confirmed_at is not null;
+
+  if not found or v_email is null then
+    raise exception 'A verified email address is required';
+  end if;
+
+  select * into invitation_row
+  from public.administrator_invitations ai
+  where ai.email_normalized = v_email
+    and ai.accepted_at is null
+    and ai.accepted_user_id is null
+    and ai.revoked_at is null
+    and ai.expires_at > now()
+  for update;
+
+  if not found then
+    return false;
+  end if;
+
+  update public.administrator_invitations
+  set accepted_user_id = v_user_id,
+      accepted_at = now()
+  where id = invitation_row.id;
+
+  insert into public.user_roles (user_id, role, granted_by)
+  values (v_user_id, 'administrator', invitation_row.invited_by)
+  on conflict (user_id, role) do nothing;
+
+  insert into public.audit_events (
+    actor_user_id, action, target_type, target_id, metadata
+  )
+  values (
+    v_user_id,
+    'administrator_invitation_accepted',
+    'administrator_invitation',
+    invitation_row.id::text,
+    jsonb_build_object('invited_by', invitation_row.invited_by)
+  );
+
+  return true;
+end;
+$fn$;
+
+create or replace function public.current_user_is_administrator()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $fn$
+  select private.has_role('administrator');
+$fn$;
+
+create or replace function public.current_user_has_admin_aal2()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $fn$
+  select private.has_role('administrator')
+    and coalesce((select auth.jwt() ->> 'aal'), 'aal1') = 'aal2';
+$fn$;
+
+revoke all on function public.accept_administrator_invitation() from public, anon, authenticated;
+grant execute on function public.accept_administrator_invitation() to authenticated;
+revoke all on function public.current_user_is_administrator() from public, anon, authenticated;
+grant execute on function public.current_user_is_administrator() to authenticated;
+revoke all on function public.current_user_has_admin_aal2() from public, anon, authenticated;
+grant execute on function public.current_user_has_admin_aal2() to authenticated;
+
 create or replace function private.handle_new_auth_user()
 returns trigger
 language plpgsql
