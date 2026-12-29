@@ -10,7 +10,7 @@ const statusLabels = {
   withdrawn: 'Withdrawn',
 };
 
-export default function PartnerApplicationPage({ session, onBack, onSignIn }) {
+export default function PartnerApplicationPage({ session, onBack, onSignIn, onPartner }) {
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -118,7 +118,8 @@ export default function PartnerApplicationPage({ session, onBack, onSignIn }) {
           <div className="partner-application-status approved">
             <div className="partner-status-top"><span><CheckCircle2 size={16}/> Application status</span><strong>Approved</strong></div>
             <h3>{approvedApplication.business_name}</h3>
-            <p>Your partner application has been approved. Partner workspace access is being prepared.</p>
+            <p>Your partner application has been approved. You can now create property drafts and submit them for review.</p>
+            <button className="primary-btn full" onClick={onPartner}>Open partner workspace <ArrowRight size={16}/></button>
           </div>
         ) : (
           <form className="auth-form" onSubmit={submit}>
