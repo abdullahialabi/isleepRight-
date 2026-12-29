@@ -1193,12 +1193,12 @@ create policy inventory_manage_for_partner on public.inventory_days
   for all to authenticated
   using (
     private.is_verified_user()
-    and (exists (select 1 from public.room_types rt where rt.id = room_type_id and private.can_manage_property(rt.property_id))
+    and (exists (select 1 from public.room_types rt where rt.id = room_type_id and private.can_manage_property_settings(rt.property_id))
     or private.has_admin_aal2())
   )
   with check (
     private.is_verified_user()
-    and (exists (select 1 from public.room_types rt where rt.id = room_type_id and private.can_manage_property(rt.property_id))
+    and (exists (select 1 from public.room_types rt where rt.id = room_type_id and private.can_manage_property_settings(rt.property_id))
     or private.has_admin_aal2())
   );
 
