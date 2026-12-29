@@ -110,7 +110,8 @@ create table public.room_types (
   is_active boolean not null default true,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  unique (property_id, name)
+  unique (property_id, name),
+  unique (id, property_id)
 );
 
 create table public.inventory_days (
@@ -139,7 +140,8 @@ create table public.rate_plans (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (room_type_id, name),
-  unique (id, room_type_id)
+  unique (id, room_type_id),
+  foreign key (room_type_id, property_id) references public.room_types(id, property_id) on delete cascade
 );
 
 create table public.nightly_rates (
@@ -171,7 +173,10 @@ create table public.reservations (
   guest_message text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  check (check_out > check_in)
+  check (check_out > check_in),
+  unique (id, guest_id),
+  foreign key (room_type_id, property_id) references public.room_types(id, property_id),
+  foreign key (rate_plan_id, room_type_id) references public.rate_plans(id, room_type_id)
 );
 
 create index reservations_guest_created_idx on public.reservations(guest_id, created_at desc);
@@ -189,7 +194,8 @@ create table public.payment_records (
   paid_at timestamptz,
   refunded_at timestamptz,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now()
+  updated_at timestamptz not null default now(),
+  foreign key (reservation_id, guest_id) references public.reservations(id, guest_id)
 );
 
 create table public.audit_events (
@@ -410,18 +416,22 @@ create policy payments_read_guest_partner_admin on public.payment_records
     )
   );
 
--- Explicit grants: no client-side role assignment, partner approval, reservation creation,
--- payment mutation, audit insertion, deletes, or privileged status changes.
+-- Remove Supabase default public-schema table privileges, then grant only the required columns.
+-- No client-side role assignment, partner approval, reservation creation, payment mutation,
+-- audit insertion, deletes, inventory reservation-count changes or privileged status changes.
+revoke all on all tables in schema public from anon, authenticated;
 revoke all on schema private from public, anon, authenticated;
-grant usage on schema private to authenticated;
-grant execute on function private.has_role(public.app_role) to authenticated;
-grant execute on function private.is_org_member(uuid, public.membership_role) to authenticated;
-grant execute on function private.can_manage_property(uuid) to authenticated;
+grant usage on schema private to anon, authenticated;
+grant execute on function private.has_role(public.app_role) to anon, authenticated;
+grant execute on function private.is_org_member(uuid, public.membership_role) to anon, authenticated;
+grant execute on function private.can_manage_property(uuid) to anon, authenticated;
 
 grant select on public.profiles to authenticated;
 grant update (display_name, phone) on public.profiles to authenticated;
 
-grant select, insert on public.partner_applications to authenticated;
+grant select on public.partner_applications to authenticated;
+grant insert (business_name, registration_number, contact_phone, website, message)
+  on public.partner_applications to authenticated;
 grant select on public.organizations, public.organization_memberships to authenticated;
 
 grant select on public.properties, public.room_types, public.rate_plans, public.nightly_rates to anon, authenticated;
@@ -435,12 +445,17 @@ grant insert (property_id, name, description, max_adults, max_children, bed_conf
 grant update (name, description, max_adults, max_children, bed_configuration)
   on public.room_types to authenticated;
 
-grant select, insert, update on public.inventory_days to authenticated;
+grant select on public.inventory_days to authenticated;
+grant insert (room_type_id, stay_date, quantity_total, closed_to_arrival, closed_to_departure, min_nights, max_nights)
+  on public.inventory_days to authenticated;
+grant update (quantity_total, closed_to_arrival, closed_to_departure, min_nights, max_nights)
+  on public.inventory_days to authenticated;
 grant insert (property_id, room_type_id, name, currency, meal_plan, is_refundable, cancellation_terms)
   on public.rate_plans to authenticated;
 grant update (name, meal_plan, is_refundable, cancellation_terms)
   on public.rate_plans to authenticated;
-grant insert, update on public.nightly_rates to authenticated;
+grant insert (rate_plan_id, stay_date, amount) on public.nightly_rates to authenticated;
+grant update (amount) on public.nightly_rates to authenticated;
 
 grant select on public.reservations, public.payment_records to authenticated;
 
