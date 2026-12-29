@@ -183,7 +183,7 @@ export default function PropertyInventoryManager({ property, canManage, editable
         </div>
       )}
 
-      {canManage && ratePlans.length > 0 && (
+      {canManage && ['draft', 'rejected', 'active'].includes(property.status) && ratePlans.length > 0 && (
         <form className="property-calendar-form" onSubmit={publishCalendar}>
           <h5><CalendarDays size={15}/> Set availability and nightly rates</h5>
           <label className="auth-input"><span>RATE PLAN</span><select value={inventoryForm.rate_plan_id || ratePlans[0].id} onChange={e => setInventoryForm(current => ({ ...current, rate_plan_id: e.target.value }))}>{ratePlans.map(rate => <option key={rate.id} value={rate.id}>{rate.name} ({rate.currency})</option>)}</select></label>
@@ -198,7 +198,8 @@ export default function PropertyInventoryManager({ property, canManage, editable
         </form>
       )}
       {!canManage && <p className="muted">Your organisation role does not allow property setup changes. Ask an owner or manager.</p>}
-      {!editable && <p className="muted">Room type and rate-plan structure is locked while this listing is published or awaiting review. You can still update availability and nightly prices.</p>}
+      {!editable && property.status === 'active' && <p className="muted">Room type and rate-plan structure is locked on a published listing. You can still update availability and nightly prices.</p>}
+      {property.status === 'pending_review' && <p className="muted">Booking setup is locked while this listing is awaiting review.</p>}
       <button className="auth-secondary" onClick={load}><RefreshCw size={13}/> Refresh booking setup</button>
     </div>
   );
