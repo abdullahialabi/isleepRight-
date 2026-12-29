@@ -58,7 +58,7 @@ Before accepting reservations or money:
 
 - After applying the migration in staging, verify the pg_cron job `isleepright-expire-reservation-holds` is active and runs every minute.
 - Select a payment provider and configure its server-side credentials.
-- Implement payment initiation, signature-verified webhooks, idempotency, reconciliation, refunds and cancellation handling.
+- Implement payment initiation, signature-verified webhooks, provider-event idempotency, reconciliation, refunds and cancellation handling. Reservation creation itself already uses a guest-scoped idempotency key to prevent duplicate holds on retries.
 - Verify that payment success confirms a reservation exactly once.
 - Verify that failed, abandoned and expired payments release inventory.
 - Test concurrent booking attempts against the same last room.
