@@ -1197,7 +1197,7 @@ begin
     raise exception 'Invalid availability date range';
   end if;
 
-  if p_quantity_total is null or p_quantity_total < 1 or p_quantity_total > 1000
+  if p_quantity_total is null or p_quantity_total < 0 or p_quantity_total > 1000
      or p_nightly_amount is null or p_nightly_amount <= 0
      or p_nightly_amount > 9999999999.99 then
     raise exception 'Invalid inventory quantity or nightly rate';
