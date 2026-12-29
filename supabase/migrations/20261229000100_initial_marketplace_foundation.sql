@@ -144,7 +144,7 @@ create index room_types_property_active_idx on public.room_types(property_id, is
 create table public.inventory_days (
   room_type_id uuid not null references public.room_types(id) on delete cascade,
   stay_date date not null,
-  quantity_total integer not null default 0 check (quantity_total >= 0),
+  quantity_total integer not null default 0 check (quantity_total between 0 and 1000),
   quantity_reserved integer not null default 0 check (quantity_reserved >= 0 and quantity_reserved <= quantity_total),
   closed_to_arrival boolean not null default false,
   closed_to_departure boolean not null default false,
@@ -1197,7 +1197,7 @@ begin
     raise exception 'Invalid availability date range';
   end if;
 
-  if p_quantity_total is null or p_quantity_total < 1
+  if p_quantity_total is null or p_quantity_total < 1 or p_quantity_total > 1000
      or p_nightly_amount is null or p_nightly_amount <= 0
      or p_nightly_amount > 9999999999.99 then
     raise exception 'Invalid inventory quantity or nightly rate';
