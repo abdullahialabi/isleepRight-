@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(11);
+select plan(14);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -98,6 +98,7 @@ select throws_ok(
     '2027-01-15',
     '2027-01-17',
     3::smallint,
+    '50000000-0000-4000-8000-000000000503',
     0::smallint,
     'capacity test'
   )$sql$,
@@ -106,18 +107,63 @@ select throws_ok(
   'reservation rejects a guest count above the room capacity'
 );
 
+create temporary table first_hold_result on commit drop as
+select * from public.create_reservation(
+  '20000000-0000-4000-8000-000000000020',
+  '20000000-0000-4000-8000-000000000030',
+  '20000000-0000-4000-8000-000000000040',
+  '2027-01-15',
+  '2027-01-17',
+  2::smallint,
+  '50000000-0000-4000-8000-000000000501',
+  0::smallint,
+  'pgTAP booking test'
+);
+
 select ok(
-  (select total_amount = 2000 from public.create_reservation(
+  (select total_amount = 2000 from first_hold_result),
+  'reservation total is calculated from stored nightly rates'
+);
+
+select is(
+  (select reservation_id from public.create_reservation(
     '20000000-0000-4000-8000-000000000020',
     '20000000-0000-4000-8000-000000000030',
     '20000000-0000-4000-8000-000000000040',
     '2027-01-15',
     '2027-01-17',
     2::smallint,
+    '50000000-0000-4000-8000-000000000501',
     0::smallint,
     'pgTAP booking test'
   )),
-  'reservation total is calculated from stored nightly rates'
+  (select reservation_id from first_hold_result),
+  'retry with the same idempotency key returns the original reservation'
+);
+
+select ok(
+  (select bool_and(quantity_reserved = 1)
+   from public.inventory_days
+   where room_type_id = '20000000-0000-4000-8000-000000000030'
+     and stay_date in ('2027-01-15', '2027-01-16')),
+  'idempotent retry does not reserve inventory twice'
+);
+
+select throws_ok(
+  $sql$select * from public.create_reservation(
+    '20000000-0000-4000-8000-000000000020',
+    '20000000-0000-4000-8000-000000000030',
+    '20000000-0000-4000-8000-000000000040',
+    '2027-01-16',
+    '2027-01-17',
+    2::smallint,
+    '50000000-0000-4000-8000-000000000501',
+    0::smallint,
+    'pgTAP booking test'
+  )$sql$,
+  'P0001',
+  'Idempotency key was already used for different reservation details',
+  'an idempotency key cannot be reused for different reservation details'
 );
 
 select ok(
@@ -148,6 +194,7 @@ select throws_ok(
     '2027-01-15',
     '2027-01-17',
     2::smallint,
+    '50000000-0000-4000-8000-000000000502',
     0::smallint,
     'second booking should fail'
   )$sql$,
