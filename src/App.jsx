@@ -36,6 +36,7 @@ function App() {
   const [bookingDone, setBookingDone] = useState(false);
   const [session, setSession] = useState(null);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
+  const [authReturnPage, setAuthReturnPage] = useState('home');
 
   useEffect(() => {
     const client = getSupabaseClient();
@@ -71,6 +72,7 @@ function App() {
   const filtered = useMemo(() => stays.filter(s => (filter === 'All stays' || s.type === filter) && (query.trim() === '' || (s.place + s.name).toLowerCase().includes(query.toLowerCase()) || query.toLowerCase().includes('south africa'))), [filter, query]);
 
   const go = (next) => { setPage(next); setMobileOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const openAuth = (returnTo = 'home') => { setAuthReturnPage(returnTo); go('auth'); };
   const searchAvailable = async () => {
     if (!checkIn || !checkOut || checkOut <= checkIn) {
       setLiveSearchError('Choose a valid check-in and check-out date.');
@@ -124,7 +126,7 @@ function App() {
         <button onClick={() => go('partner-apply')}>List your property</button>
         <button onClick={() => go('help')}>Help</button>
       </nav>
-      <div className="header-actions"><button className="text-btn" onClick={() => go('booking')}>My bookings</button><button className="sign-in" onClick={() => go('auth')}>{session ? 'Account' : 'Sign in'} <ArrowRight size={15}/></button></div>
+      <div className="header-actions"><button className="text-btn" onClick={() => go('booking')}>My bookings</button><button className="sign-in" onClick={() => openAuth('home')}>{session ? 'Account' : 'Sign in'} <ArrowRight size={15}/></button></div>
       <button className="mobile-menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X/> : <Menu/>}</button>
     </header>
 
@@ -154,16 +156,16 @@ function App() {
 
     {page === 'property' && <main className="page-wrap property-page"><button className="back-link" onClick={()=>go('discover')}>← Back to stays</button><div className="property-title"><div><div className="eyebrow">{selected.type.toUpperCase()} · {selected.place.toUpperCase()}</div><h1>{selected.name}</h1><p><MapPin size={15}/> {selected.place} <span className="rating"><Star size={14} fill="currentColor"/> {selected.rating} ({selected.reviews} reviews)</span></p></div><button className="save-property" onClick={()=>toggleSaved(selected.id)}><Heart size={17} fill={saved.includes(selected.id)?'currentColor':'none'}/> Save</button></div><div className="gallery"><img src={selected.image} alt={selected.name}/><div><img src="https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=700&q=80" alt="Interior"/><img src="https://images.unsplash.com/photo-1571896349842-33c89424de2d?auto=format&fit=crop&w=700&q=80" alt="Pool"/></div></div><div className="property-layout"><div className="property-info"><h2>A stay that feels considered.</h2><p className="muted">This is an illustrative property profile used to demonstrate the guest journey. It is not a verified accommodation listing.</p><div className="feature-list">{selected.features.map(f=><span key={f}><CheckCircle2 size={16}/>{f}</span>)}</div><hr/><h3>Listing status</h3><p className="muted">Illustrative content only. Property identity, photographs, facilities, location, rates, availability and house rules must be verified with the accommodation provider before publication.</p><h3>House information</h3><p className="muted">Check-in from 14:00 · Check-out by 10:00 · Cancellation terms shown before confirmation.</p></div><aside className="booking-card"><div className="price-line"><strong>R{selected.price.toLocaleString('en-ZA')}</strong><span> / night</span></div><div className="booking-input"><label>CHECK-IN</label><span>Preview only</span></div><div className="booking-input"><label>CHECK-OUT</label><span>Preview only</span></div><div className="booking-input"><label>GUESTS</label><span>{guests}</span></div><button className="primary-btn full" onClick={()=>go('booking')}>Continue to booking <ArrowRight size={16}/></button><p className="fine-print">No payment will be taken at this stage.</p><div className="secure-note"><ShieldCheck size={17}/> Protected booking experience</div></aside></div></main>}
 
-    {page === 'booking' && <GuestBookingsPage session={session} onBack={() => go('home')} onSignIn={() => go('auth')}/>}
+    {page === 'booking' && <GuestBookingsPage session={session} onBack={() => go('home')} onSignIn={() => openAuth('booking')}/>}
 
-    {page === 'auth' && <AuthPage session={session} recoveryMode={passwordRecovery} onBack={() => { setPasswordRecovery(false); go('home'); }} onSignOut={signOut} onAdmin={() => go('admin')} onRecoveryComplete={() => setPasswordRecovery(false)}/>}
+    {page === 'auth' && <AuthPage session={session} recoveryMode={passwordRecovery} onBack={() => { setPasswordRecovery(false); go(authReturnPage); }} onSignOut={signOut} onAdmin={() => go('admin')} onRecoveryComplete={() => setPasswordRecovery(false)}/>}
 
-    {page === 'partner-apply' && <PartnerApplicationPage session={session} onBack={() => go('home')} onSignIn={() => go('auth')} onPartner={() => go('provider')}/>}
+    {page === 'partner-apply' && <PartnerApplicationPage session={session} onBack={() => go('home')} onSignIn={() => openAuth('home')} onPartner={() => go('provider')}/>}
 
     {page === 'help' && <main className="page-wrap narrow-page"><div className="eyebrow">GUEST SUPPORT</div><h1>Help is part of the experience.</h1><p className="muted">The iSleepRight support journey is planned to include guest-property messaging, support cases, reservation changes, cancellation guidance and dispute tracking. Live support channels will be published before launch.</p><div className="booking-note"><ShieldCheck size={18}/><span>For this preview, no support case or message is submitted.</span></div><button className="primary-btn" onClick={()=>go('home')}>Back to iSleepRight</button></main>}
 
     {page === 'provider' && <PartnerWorkspacePage session={session} onBack={() => go('home')} onSignIn={() => go('auth')} onApply={() => go('partner-apply')}/>}
-    {page === 'admin' && <AdminApplicationsPage session={session} onBack={() => go('home')} onAccount={() => go('auth')}/>}
+    {page === 'admin' && <AdminApplicationsPage session={session} onBack={() => go('home')} onAccount={() => openAuth('home')}/>}
 
     <footer className="site-footer"><div className="footer-top"><div className="brand footer-brand"><img className="brand-logo" src={logo} alt="iSleepRight" /></div><p>Book with confidence. Pay with protection.<br/>Stay with peace of mind.</p><div className="footer-links"><button onClick={()=>go('discover')}>Explore stays</button><button onClick={()=>go('provider')}>Partner with us</button><button onClick={()=>go('admin')}>Platform</button></div></div><div className="footer-bottom"><span>© 2026 iSleepRight · Blue Eagle Corp Pty Ltd</span><span>Product preview · Illustrative listings only · No live booking or payment service</span></div></footer>
   </div>;
