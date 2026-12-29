@@ -78,7 +78,7 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
 
     const [{ data: orgRows, error: orgError }, { data: propertyRows, error: propertyError }] = await Promise.all([
       client.from('organizations').select('id,display_name').in('id', organizationIds),
-      client.from('properties').select('id,organization_id,name,slug,property_type,description,city,province,status,is_published,verification_note,created_at').in('organization_id', organizationIds).order('created_at', { ascending: false }),
+      client.from('properties').select('id,organization_id,name,slug,property_type,description,email,phone,website,country_code,city,province,address_line_1,address_line_2,postal_code,latitude,longitude,status,is_published,verification_note,created_at').in('organization_id', organizationIds).order('created_at', { ascending: false }),
     ]);
 
     if (orgError || propertyError) setError(orgError?.message || propertyError?.message || 'Workspace data could not be loaded.');
@@ -104,6 +104,15 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
       description: property.description || '',
       city: property.city || '',
       province: property.province || '',
+      email: property.email || '',
+      phone: property.phone || '',
+      website: property.website || '',
+      country_code: property.country_code || 'ZA',
+      address_line_1: property.address_line_1 || '',
+      address_line_2: property.address_line_2 || '',
+      postal_code: property.postal_code || '',
+      latitude: property.latitude == null ? '' : String(property.latitude),
+      longitude: property.longitude == null ? '' : String(property.longitude),
     });
     setError('');
     setMessage('');
@@ -123,7 +132,7 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
 
     const payload = {
       name: form.name.trim(),
-      slug: (form.slug.trim() || makeSlug(form.name)) + (editingId ? '' : '-' + Math.random().toString(36).slice(2, 6)),
+      slug: form.slug.trim() ? makeSlug(form.slug) : makeSlug(form.name) + (editingId ? '' : '-' + Math.random().toString(36).slice(2, 6)),
       property_type: form.property_type,
       description: form.description.trim() || null,
       email: form.email.trim() || null,
