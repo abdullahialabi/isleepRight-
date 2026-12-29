@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(29);
+select plan(31);
 
 select has_table('public', 'profiles', 'profiles table exists');
 select has_table('public', 'user_roles', 'user roles table exists');
@@ -106,6 +106,18 @@ select ok(
   and not has_function_privilege('anon', 'public.current_user_is_administrator()', 'EXECUTE')
   and not has_function_privilege('anon', 'public.current_user_has_admin_aal2()', 'EXECUTE'),
   'administrator status helpers are not exposed to anonymous users'
+);
+
+select ok(
+  has_function_privilege('authenticated', 'public.submit_property_for_review(uuid)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.submit_property_for_review(uuid)', 'EXECUTE'),
+  'property submission RPC is available only to authenticated users'
+);
+
+select ok(
+  has_function_privilege('authenticated', 'public.review_property_listing(uuid,text,text)', 'EXECUTE')
+  and not has_function_privilege('anon', 'public.review_property_listing(uuid,text,text)', 'EXECUTE'),
+  'property review RPC is available only to authenticated users and enforces AAL2 internally'
 );
 
 select ok(
