@@ -7,7 +7,7 @@ This checklist is a release gate. The repository branch is not a production depl
 - Confirm the Supabase dashboard is the dedicated iSleepRight project.
 - Confirm the project ref is `ummydvrqtyuqcnbgclrq`.
 - Confirm the connected Supabase account is the external-client project account, not Theraswift's internal project account.
-- Confirm the Cloudflare Pages project and production domain belong to iSleepRight.
+- Confirm the Cloudflare Worker/static-assets project and production domain belong to iSleepRight.
 
 ## 2. Configure Supabase Auth
 
@@ -30,7 +30,7 @@ This checklist is a release gate. The repository branch is not a production depl
 
 ## 4. Configure the frontend
 
-Set only these public variables in the Cloudflare Pages environment:
+Set only these public variables in the GitHub Actions build environment used for the Cloudflare Worker deployment. Vite embeds them at build time, so configure them as repository/environment secrets or variables for the production build:
 
 - `VITE_SUPABASE_URL`
 - `VITE_SUPABASE_PUBLISHABLE_KEY`
