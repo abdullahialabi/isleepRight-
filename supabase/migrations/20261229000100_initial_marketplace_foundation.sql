@@ -1004,11 +1004,20 @@ create policy room_types_read_published_or_partner on public.room_types
   );
 create policy room_types_insert_for_partner on public.room_types
   for insert to authenticated
-  with check (private.can_manage_property_settings(property_id));
+  with check (
+    private.can_manage_property_settings(property_id)
+    and exists (select 1 from public.properties p where p.id = property_id and p.status in ('draft', 'rejected'))
+  );
 create policy room_types_update_for_partner on public.room_types
   for update to authenticated
-  using (private.can_manage_property_settings(property_id))
-  with check (private.can_manage_property_settings(property_id));
+  using (
+    private.can_manage_property_settings(property_id)
+    and exists (select 1 from public.properties p where p.id = property_id and p.status in ('draft', 'rejected'))
+  )
+  with check (
+    private.can_manage_property_settings(property_id)
+    and exists (select 1 from public.properties p where p.id = property_id and p.status in ('draft', 'rejected'))
+  );
 
 create policy inventory_manage_for_partner on public.inventory_days
   for all to authenticated
@@ -1030,11 +1039,20 @@ create policy rate_plans_read_published_or_partner on public.rate_plans
   );
 create policy rate_plans_insert_for_partner on public.rate_plans
   for insert to authenticated
-  with check (private.can_manage_property_settings(property_id));
+  with check (
+    private.can_manage_property_settings(property_id)
+    and exists (select 1 from public.properties p where p.id = property_id and p.status in ('draft', 'rejected'))
+  );
 create policy rate_plans_update_for_partner on public.rate_plans
   for update to authenticated
-  using (private.can_manage_property_settings(property_id))
-  with check (private.can_manage_property_settings(property_id));
+  using (
+    private.can_manage_property_settings(property_id)
+    and exists (select 1 from public.properties p where p.id = property_id and p.status in ('draft', 'rejected'))
+  )
+  with check (
+    private.can_manage_property_settings(property_id)
+    and exists (select 1 from public.properties p where p.id = property_id and p.status in ('draft', 'rejected'))
+  );
 
 create policy nightly_rates_read_published_or_partner on public.nightly_rates
   for select to anon, authenticated
