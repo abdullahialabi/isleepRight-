@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(8);
+select plan(10);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -85,6 +85,12 @@ select set_config(
 set local role authenticated;
 
 select ok(
+  (select count(*) = 1
+   from public.search_available_properties('2027-01-15', '2027-01-17', 2::smallint, 0::smallint, 'Cape Town')),
+  'public search returns the available published property and dates'
+);
+
+select ok(
   (select total_amount = 2000 from public.create_reservation(
     '20000000-0000-4000-8000-000000000020',
     '20000000-0000-4000-8000-000000000030',
@@ -104,6 +110,12 @@ select ok(
    where room_type_id = '20000000-0000-4000-8000-000000000030'
      and stay_date in ('2027-01-15', '2027-01-16')),
   'reservation atomically holds every night in the requested stay'
+);
+
+select ok(
+  (select count(*) = 0
+   from public.search_available_properties('2027-01-15', '2027-01-17', 2::smallint, 0::smallint, 'Cape Town')),
+  'public search hides inventory after the last room is held'
 );
 
 select ok(
