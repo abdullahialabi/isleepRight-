@@ -493,3 +493,19 @@
   .admin-host-header { padding: 8px 12px; }
   .admin-host-header .brand-logo { width: 46px; height: 46px; }
 }
+
+
+@media (max-width: 760px) {
+  /* Keep the two most-used guest actions visible beside the menu. */
+  .site-header { padding-right: 14px; }
+  .header-actions { display: flex !important; align-items: center; gap: 8px; margin-left: auto; margin-right: 12px; }
+  .header-actions .text-btn { display: inline-flex; align-items: center; min-height: 40px; padding: 0 4px; font-size: 10px; white-space: nowrap; }
+  .header-actions .sign-in { min-height: 40px; padding: 0 10px; font-size: 10px; white-space: nowrap; }
+  .mobile-menu { display: inline-flex; align-items: center; justify-content: center; flex: none; }
+}
+@media (max-width: 380px) {
+  .header-actions { gap: 5px; margin-right: 7px; }
+  .header-actions .text-btn { font-size: 9px; }
+  .header-actions .sign-in { padding: 0 8px; font-size: 9px; }
+  .brand-logo { width: 48px; height: 48px; }
+}
