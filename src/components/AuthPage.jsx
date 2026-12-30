@@ -273,7 +273,7 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
 
         {!client && <div className="auth-config-note">Account access is not connected yet. This screen is ready, but the platform still needs its public Supabase URL and publishable key configured.</div>}
         {error && <div className="auth-error" role="alert">{error}</div>}
-        {message && <div className="auth-success" role="status">{message}</div>}
+        {message && <div className={mode === 'sign_in' && /could not sign you in|already exists/i.test(message) ? 'auth-info' : 'auth-success'} role="status">{message}</div>}
 
         <form className="auth-form" onSubmit={submit}>
           {mode === 'sign_up' && <>
