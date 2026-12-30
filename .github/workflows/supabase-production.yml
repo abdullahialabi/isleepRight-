@@ -1,0 +1,67 @@
+name: Deploy iSleepRight backend to Supabase
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "supabase/migrations/**"
+      - "supabase/functions/**"
+      - "supabase/config.toml"
+      - ".github/workflows/supabase-production.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: isleepright-supabase-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Apply migrations and deploy Edge Functions
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_PROJECT_ID: ummydvrqtyuqcnbgclrq
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Require production credentials
+        shell: bash
+        run: |
+          test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing SUPABASE_ACCESS_TOKEN in the production GitHub environment."; exit 1; }
+          test -n "$SUPABASE_DB_URL" || { echo "::error::Missing SUPABASE_DB_URL in the production GitHub environment."; exit 1; }
+
+      - name: Set up Supabase CLI v3
+        uses: supabase/setup-cli@v3
+        with:
+          version: 3.0.0
+
+      - name: Verify target project
+        shell: bash
+        run: |
+          echo "Production Supabase target: $SUPABASE_PROJECT_ID"
+          case "$SUPABASE_DB_URL" in
+            *ummydvrqtyuqcnbgclrq*) echo "Database URL matches the intended project host." ;;
+            *) echo "::error::SUPABASE_DB_URL does not appear to target the iSleepRight production project."; exit 1 ;;
+          esac
+
+      - name: Apply reviewed database migrations
+        run: supabase db push --remote="$SUPABASE_DB_URL" --yes
+
+      - name: Deploy administrator invitation function
+        run: supabase functions deploy invite-administrator --remote="$SUPABASE_PROJECT_ID" --yes
+
+      - name: Deploy payment gateway function
+        run: supabase functions deploy payment-gateway --remote="$SUPABASE_PROJECT_ID" --yes
+
+      - name: Verify deployed migration history
+        run: supabase migration list --remote="$SUPABASE_DB_URL"
