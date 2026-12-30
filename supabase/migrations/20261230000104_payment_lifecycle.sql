@@ -16,6 +16,12 @@ create table public.payment_webhook_events (
 create index payment_webhook_events_reference_idx
   on public.payment_webhook_events(provider, provider_reference);
 
+-- A reservation may have only one active or successful payment attempt at a time.
+-- Failed/cancelled attempts remain in the audit trail and do not block a retry.
+create unique index payment_records_one_active_attempt_per_reservation
+  on public.payment_records(reservation_id)
+  where status in ('created', 'pending', 'authorized', 'paid', 'partially_refunded');
+
 alter table public.payment_records
   add column refund_reference text unique,
   add column refund_requested_at timestamptz;
