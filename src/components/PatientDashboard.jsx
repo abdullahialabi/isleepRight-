@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ArrowRight, CalendarCheck, Compass, ShieldCheck, UserRound } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase.js';
+import logo from '../../i seleep right logo_edited.jpg';
 
 export default function PatientDashboard({ session, onBookings, onExplore, onSignOut }) {
   const [profile, setProfile] = useState(null);
@@ -34,7 +35,7 @@ export default function PatientDashboard({ session, onBookings, onExplore, onSig
     <main className="patient-dashboard">
       <header className="patient-dashboard-header">
         <div className="patient-dashboard-brand">
-          <img src="/i seleep right logo_edited.jpg" alt="iSleepRight" />
+          <img src={logo} alt="iSleepRight" />
           <span>iSleepRight</span>
         </div>
         <div className="patient-dashboard-actions">
