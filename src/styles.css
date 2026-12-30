@@ -538,3 +538,5 @@
   .patient-dashboard-grid { grid-template-columns: 1fr; }
   .patient-dashboard-card { padding: 20px; }
 }
+
+.auth-info { margin: 14px 0; padding: 12px 14px; border: 1px solid #dce8ec; border-radius: 9px; background: #f1f7f8; color: #315b69; font-size: 12px; line-height: 1.6; }
