@@ -285,7 +285,7 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
               <div><Mail size={17}/><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required/></div>
             </label>
           )}
-          {mode === 'verify_email' && <label className="auth-input"><span>EMAIL VERIFICATION CODE</span><div><Mail size={17}/><input inputMode="numeric" autoComplete="one-time-code" value={verificationCode} onChange={e => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="Enter code from your email" maxLength={8} required/></div></label>}
+          {mode === 'verify_email' && <label className="auth-input"><span>EMAIL VERIFICATION CODE</span><div><Mail size={17}/><input inputMode="numeric" autoComplete="one-time-code" value={verificationCode} onChange={e => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="Enter code from your email" maxLength={6} required/></div></label>}
           {mode !== 'forgot_password' && mode !== 'verify_email' && (
             <label className="auth-input">
               <span>PASSWORD</span>
