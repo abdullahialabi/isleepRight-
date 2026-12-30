@@ -21,7 +21,7 @@ The current Edge Function is a **test adapter only**. It does not collect money 
 
 - `PAYMENT_MODE=mock`
 - `ALLOW_MOCK_PAYMENTS=true`
-- `APP_ENV` set to a non-production value
+- `APP_ENV` explicitly set to one of `development`, `staging` or `test`
 - The Edge Function deployed only to an isolated staging/test Supabase project
 
 The UI labels the test success, failure and refund actions as simulations. Mock refund success is not a real refund.
