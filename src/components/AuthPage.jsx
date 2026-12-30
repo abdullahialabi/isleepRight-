@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, LockKeyhole, Mail, ShieldCheck, UserRound } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase.js';
 
-export default function AuthPage({ session, recoveryMode = false, onBack, onSignOut, onAdmin, onRecoveryComplete }) {
+export default function AuthPage({ session, adminPortal = false, recoveryMode = false, onBack, onSignOut, onAdmin, onRecoveryComplete }) {
   const [mode, setMode] = useState('sign_in');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -208,8 +208,8 @@ export default function AuthPage({ session, recoveryMode = false, onBack, onSign
       <section className="auth-card">
         <button className="auth-back" onClick={onBack}><ArrowLeft size={16}/> Back to iSleepRight</button>
         <div className="auth-mark"><ShieldCheck size={22}/></div>
-        <div className="eyebrow">iSLEEPRIGHT ACCOUNT</div>
-        <h1>{mode === 'sign_up' ? 'Create your account.' : mode === 'forgot_password' ? 'Reset your password.' : mode === 'update_password' ? 'Choose a new password.' : 'Good to see you.'}</h1>
+        <div className="eyebrow">{adminPortal ? "ADMINISTRATOR ACCESS" : "iSLEEPRIGHT ACCOUNT"}</div>
+        <h1>{mode === 'sign_up' ? 'Create your account.' : mode === 'forgot_password' ? 'Reset your password.' : mode === 'update_password' ? 'Choose a new password.' : adminPortal ? 'Administrator sign in.' : 'Good to see you.'}</h1>
         <p className="auth-description">
           {mode === 'sign_up'
             ? 'Create a guest account to prepare for your next stay.'
@@ -217,7 +217,7 @@ export default function AuthPage({ session, recoveryMode = false, onBack, onSign
               ? 'Enter your email and we will send a secure reset link if an account exists.'
               : mode === 'update_password'
                 ? 'Choose a new password for your iSleepRight account.'
-                : 'Sign in to access your iSleepRight account.'}
+                 : adminPortal ? 'Sign in with your invited administrator account. Guest registration is not available here.' : 'Sign in to access your iSleepRight account.'}
         </p>
 
         {!client && <div className="auth-config-note">Account access is not connected yet. This screen is ready, but the platform still needs its public Supabase URL and publishable key configured.</div>}
@@ -252,9 +252,9 @@ export default function AuthPage({ session, recoveryMode = false, onBack, onSign
         <div className="auth-switches">
           {mode === 'sign_in' && <>
             <button onClick={() => changeMode('forgot_password')}>Forgot password?</button>
-            <span>New to iSleepRight? <button onClick={() => changeMode('sign_up')}>Create account</button></span>
+            {!adminPortal && <span>New to iSleepRight? <button onClick={() => changeMode('sign_up')}>Create account</button></span>}
           </>}
-          {mode === 'sign_up' && <span>Already registered? <button onClick={() => changeMode('sign_in')}>Sign in</button></span>}
+          {mode === 'sign_up' && !adminPortal && <span>Already registered? <button onClick={() => changeMode('sign_in')}>Sign in</button></span>}
           {mode === 'forgot_password' && <span>Remembered it? <button onClick={() => changeMode('sign_in')}>Back to sign in</button></span>}
           {mode === 'update_password' && <span><button onClick={() => { changeMode('sign_in'); onRecoveryComplete?.(); }}>Cancel password reset</button></span>}
         </div>
