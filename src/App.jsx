@@ -20,7 +20,9 @@ const stays = [
 ];
 
 function App() {
-  const [page, setPage] = useState('home');
+  const isAdminHost = window.location.hostname === 'admin.isleepright.com';
+  const isWwwHost = window.location.hostname === 'www.isleepright.com';
+  const [page, setPage] = useState(() => isAdminHost ? 'auth' : 'home');
   const [selected, setSelected] = useState(stays[0]);
   const [query, setQuery] = useState('Cape Town');
   const [guests, setGuests] = useState('2 guests');
@@ -38,6 +40,12 @@ function App() {
   const [session, setSession] = useState(null);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [authReturnPage, setAuthReturnPage] = useState('home');
+
+  useEffect(() => {
+    if (isWwwHost) {
+      window.location.replace(`https://isleepright.com${window.location.pathname}${window.location.search}${window.location.hash}`);
+    }
+  }, [isWwwHost]);
 
   useEffect(() => {
     const client = getSupabaseClient();
@@ -116,6 +124,18 @@ function App() {
   const openStay = (stay) => { setSelected(stay); go('property'); };
   const toggleSaved = (id) => setSaved(old => old.includes(id) ? old.filter(x => x !== id) : [...old, id]);
 
+  if (isAdminHost) {
+    return <div className="admin-host-shell">
+      <header className="admin-host-header">
+        <img className="brand-logo" src={logo} alt="iSleepRight" />
+        <div><strong>iSleepRight</strong><span>ADMINISTRATOR PORTAL</span></div>
+        {session && <button className="auth-secondary" onClick={signOut}>Sign out</button>}
+      </header>
+      {page === 'auth' && <AuthPage adminPortal session={session} recoveryMode={passwordRecovery} onBack={() => go('admin')} onSignOut={signOut} onAdmin={() => go('admin')} onRecoveryComplete={() => setPasswordRecovery(false)}/>}
+      {page === 'admin' && <AdminApplicationsPage session={session} onBack={() => go('auth')} onAccount={() => go('auth')}/>}
+    </div>;
+  }
+
   return <div className="app-shell">
     <div className="notice-strip"><span><i className="pulse-dot" /> iSleepRight.com · SOUTH AFRICA FIRST</span><span>MARKETPLACE PREVIEW · Live availability · Test-only payment flow</span></div>
     <header className="site-header">
@@ -166,7 +186,7 @@ function App() {
 
     {page === 'booking' && <GuestBookingsPage session={session} onBack={() => go('home')} onSignIn={() => openAuth('booking')}/>}
 
-    {page === 'auth' && <AuthPage session={session} recoveryMode={passwordRecovery} onBack={() => { setPasswordRecovery(false); go(authReturnPage); }} onSignOut={signOut} onAdmin={() => go('admin')} onRecoveryComplete={() => setPasswordRecovery(false)}/>}
+    {page === 'auth' && <AuthPage session={session} adminPortal={false} recoveryMode={passwordRecovery} onBack={() => { setPasswordRecovery(false); go(authReturnPage); }} onSignOut={signOut} onAdmin={() => go('admin')} onRecoveryComplete={() => setPasswordRecovery(false)}/>}
 
     {page === 'partner-apply' && <PartnerApplicationPage session={session} onBack={() => go('home')} onSignIn={() => openAuth('home')} onPartner={() => go('provider')}/>}
 
