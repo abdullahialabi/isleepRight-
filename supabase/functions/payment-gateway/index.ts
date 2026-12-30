@@ -237,7 +237,7 @@ Deno.serve(async (request) => {
 
     const { data: result, error: rpcError } = await service.rpc("apply_payment_event", {
       p_provider: "paystack",
-      p_provider_event_id: "verify_" + String(verified.id),
+      p_provider_event_id: "verify_" + input.reference,
       p_provider_reference: payment.provider_reference,
       p_event_type: "payment.succeeded",
       p_payload: { source: "server_side_transaction_verification", transaction_id: verified.id, currency: verified.currency, amount: verified.amount },
