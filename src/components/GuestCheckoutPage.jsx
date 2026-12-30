@@ -68,7 +68,7 @@ export default function GuestCheckoutPage({ session, property, checkIn, checkOut
       });
       if (invokeError) throw invokeError;
       if (data?.error) throw new Error(data.error);
-      setReservation(current => ({ ...current, status: data.result === 'confirmed' ? 'confirmed' : data.result }));
+      setReservation(current => ({ ...current, status: data.result === 'failed' ? 'cancelled' : data.result }));
       setNotice(data.result === 'confirmed'
         ? 'Payment test succeeded. Your reservation is confirmed in the test environment.'
         : `Payment test result: ${data.result}`);
@@ -130,9 +130,10 @@ export default function GuestCheckoutPage({ session, property, checkIn, checkOut
       {reservation && (
         <section className="guest-booking-card">
           <div className="eyebrow">RESERVATION {reservation.reservation_code}</div>
-          <h3>{reservation.status === 'confirmed' ? 'Your stay is confirmed' : reservation.status === 'cancelled' ? 'Reservation cancelled' : reservation.status === 'refunded' ? 'Refund completed' : 'Room held for payment'}</h3>
+          <h3>{reservation.status === 'confirmed' ? 'Your stay is confirmed' : reservation.status === 'cancelled' ? 'Reservation cancelled' : reservation.status === 'refunded' ? 'Refund completed' : reservation.status === 'requires_reconciliation' ? 'Payment needs review' : 'Room held for payment'}</h3>
           {reservation.status === 'awaiting_payment' && <p className="muted"><Clock3 size={15}/> A 15-minute hold protects this room while payment is completed.</p>}
           {reservation.status === 'confirmed' && <p><CheckCircle2 size={16}/> Confirmation recorded in the reservation system.</p>}
+          {reservation.status === 'requires_reconciliation' && <div className="auth-error" role="alert">Payment was received after the room hold became unavailable. The reservation was not confirmed; support must reconcile this payment.</div>}
           {payment && <div className="booking-note"><ShieldCheck size={16}/><span>Mock payment reference: {payment.payment_reference}. No real payment provider is connected.</span></div>}
           {payment && <div className="checkout-actions">
             <button className="primary-btn full" disabled={busy} onClick={() => completeMockPayment('succeeded')}>Simulate successful payment</button>
