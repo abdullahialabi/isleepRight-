@@ -1,6 +1,10 @@
 name = "isleepright"
 compatibility_date = "2026-12-09"
 
+# Ensure Workers Builds produces the Vite asset directory before deploying.
+[build]
+command = "npm run build"
+
 [assets]
 directory = "./dist"
 not_found_handling = "single-page-application"
