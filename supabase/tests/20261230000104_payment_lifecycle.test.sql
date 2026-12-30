@@ -13,9 +13,6 @@ insert into auth.users (
   '{"display_name":"Payment Guest"}'::jsonb, now(), now()
 );
 
-insert into public.profiles(id, display_name) values
-('30000000-0000-4000-8000-000000000001', 'Payment Guest');
-
 insert into public.organizations(id, legal_name, display_name, status) values
 ('30000000-0000-4000-8000-000000000010', 'Payment Test Org', 'Payment Test Org', 'active');
 
