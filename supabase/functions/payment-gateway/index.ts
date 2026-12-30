@@ -47,7 +47,13 @@ async function verifyPaystackTransaction(reference: string, secretKey: string) {
 }
 
 function amountInMinorUnits(amount: string | number, currency: string) {
-  if (!["ZAR", "NGN"].includes(currency)) throw new Error("This currency is not enabled for Paystack checkout");
+  const allowedCurrencies = new Set(
+    (Deno.env.get("PAYSTACK_ALLOWED_CURRENCIES") || "NGN")
+      .split(",").map((value) => value.trim().toUpperCase()).filter(Boolean),
+  );
+  if (!allowedCurrencies.has(currency.toUpperCase())) {
+    throw new Error("This Paystack merchant account is not configured to charge " + currency + ". The Nigerian account defaults to NGN; USD requires separate activation. ZAR bookings need a South African payment provider.");
+  }
   const value = Number(amount);
   if (!Number.isFinite(value) || value <= 0) throw new Error("Reservation amount is invalid");
   const minor = Math.round(value * 100);
