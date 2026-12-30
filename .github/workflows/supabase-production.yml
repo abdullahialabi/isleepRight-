@@ -44,6 +44,7 @@ jobs:
         run: |
           deno check supabase/functions/invite-administrator/index.ts
           deno check supabase/functions/payment-gateway/index.ts
+          deno check supabase/functions/paystack-webhook/index.ts
 
   deploy:
     name: Apply migrations and deploy Edge Functions
@@ -90,6 +91,9 @@ jobs:
 
       - name: Deploy payment gateway function
         run: supabase functions deploy payment-gateway --remote="$SUPABASE_PROJECT_ID" --yes
+
+      - name: Deploy public Paystack webhook receiver
+        run: supabase functions deploy paystack-webhook --remote="$SUPABASE_PROJECT_ID" --no-verify-jwt --yes
 
       - name: Verify deployed migration history
         run: supabase migration list --remote="$SUPABASE_DB_URL"
