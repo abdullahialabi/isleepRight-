@@ -57,9 +57,9 @@ Test an invitation end-to-end, including expiry, wrong-email rejection and MFA e
 Before accepting reservations or money:
 
 - After applying the migration in staging, verify the pg_cron job `isleepright-expire-reservation-holds` is active and runs every minute.
-- Select a payment provider and configure its server-side credentials.
-- Implement payment initiation, signature-verified webhooks, provider-event idempotency, reconciliation, refunds and cancellation handling. Reservation creation itself already uses a guest-scoped idempotency key to prevent duplicate holds on retries.
-- Verify that payment success confirms a reservation exactly once.
+- Validate the guest checkout, unpaid-hold cancellation and payment-state transition code in staging. The review branch currently has a non-production mock gateway only; it cannot accept real money.
+- Select a provider (for example Paystack) and implement server-side checkout initiation, raw-body signature-verified webhooks, provider-event idempotency, reconciliation and real refund execution. See [PAYMENT_LIFECYCLE.md](./PAYMENT_LIFECYCLE.md).
+- Verify that payment success confirms a reservation exactly once, including duplicate, delayed and late-after-expiry events.
 - Verify that failed, abandoned and expired payments release inventory.
 - Test concurrent booking attempts against the same last room.
 
