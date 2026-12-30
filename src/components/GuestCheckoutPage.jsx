@@ -12,6 +12,7 @@ export default function GuestCheckoutPage({ session, property, checkIn, checkOut
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
   const client = getSupabaseClient();
 
   if (!session) return <main className="page-wrap narrow-page"><h1>Sign in to continue</h1><p className="muted">A verified guest account is required to reserve a room.</p><button className="primary-btn" onClick={onBack}>Back</button></main>;
@@ -31,7 +32,7 @@ export default function GuestCheckoutPage({ session, property, checkIn, checkOut
         p_check_in: checkIn,
         p_check_out: checkOut,
         p_adults: adults,
-        p_idempotency_key: crypto.randomUUID(),
+        p_idempotency_key: idempotencyKey,
         p_children: 0,
         p_guest_message: null,
       });
