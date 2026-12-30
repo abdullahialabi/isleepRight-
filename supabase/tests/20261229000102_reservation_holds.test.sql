@@ -143,6 +143,11 @@ select is(
   'retry with the same idempotency key returns the original reservation'
 );
 
+-- Inventory is intentionally hidden from authenticated guests. Inspect
+-- the internal reservation counters under the trusted database role.
+reset role;
+set local role service_role;
+
 select ok(
   (select bool_and(quantity_reserved = 1)
    from public.inventory_days
@@ -150,6 +155,8 @@ select ok(
      and stay_date in ('2027-01-15', '2027-01-16')),
   'idempotent retry does not reserve inventory twice'
 );
+
+set local role authenticated;
 
 select throws_ok(
   $sql$select * from public.create_reservation(
