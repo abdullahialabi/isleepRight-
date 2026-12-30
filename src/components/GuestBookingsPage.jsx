@@ -148,7 +148,7 @@ export default function GuestBookingsPage({ session, onBack, onSignIn }) {
                   {actionBusy === reservation.id ? 'Cancelling…' : 'Cancel unpaid hold'}
                 </button>
               )}
-              {reservation.status === 'confirmed' && reservation.rate_plan?.is_refundable === true && (
+              {reservation.status === 'confirmed' && (Array.isArray(reservation.rate_plan) ? reservation.rate_plan[0]?.is_refundable : reservation.rate_plan?.is_refundable) === true && (
                 <button className="auth-secondary" disabled={actionBusy === reservation.id} onClick={() => requestRefund(reservation.id)}>
                   {actionBusy === reservation.id ? 'Processing…' : 'Test refundable cancellation'}
                 </button>
