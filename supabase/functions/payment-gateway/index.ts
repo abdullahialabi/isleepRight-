@@ -66,7 +66,7 @@ Deno.serve(async (request) => {
     }
 
     const { data: existing } = await service.from("payment_records")
-      .select("id,provider_reference,status").eq("reservation_id", reservation.id).eq("provider", "mock").maybeSingle();
+      .select("id,provider_reference,status").eq("reservation_id", reservation.id).eq("provider", "mock").eq("status", "pending").maybeSingle();
     if (existing && existing.status === "pending") {
       return respond({ payment_reference: existing.provider_reference, reservation_code: reservation.reservation_code, amount: reservation.total_amount, currency: reservation.currency, mode: "mock" }, 200, origin);
     }
