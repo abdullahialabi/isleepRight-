@@ -37,6 +37,26 @@ The frontend workflow already completed a production deployment successfully on 
 
 Do not replace them unless the Cloudflare deployment workflow reports an authentication error. The token should have only the Worker deployment permissions needed for this account.
 
+## Current launch-readiness audit
+
+The live backend has the following verified foundations:
+
+- Partner applications are reviewed by an administrator before an organisation and owner membership are created.
+- Property drafts must be submitted for review; publication is performed by the administrator review RPC and requires AAL2.
+- Guests create reservations through the server-side reservation RPC, which locks inventory rows and creates a 15-minute hold.
+- A scheduled database job expires unpaid holds and releases reserved inventory.
+- Payment state changes are restricted to the trusted service role and are idempotent by provider event ID.
+
+The following items remain launch blockers or require operational setup:
+
+- The deployed `payment-gateway` currently supports only the non-production mock flow. Production mock payments are disabled, and a Paystack checkout adapter plus signed webhook handler have not yet been implemented. Real payments must not be represented as available until these are implemented, configured with UMO's Paystack credentials, and tested end to end.
+- Supabase SMTP delivery and email confirmation must be tested with real mailboxes.
+- Enable leaked-password protection in Supabase Auth before public launch.
+- Configure the GitHub `production` environment, its required reviewer, and the `SUPABASE_ACCESS_TOKEN` / `SUPABASE_DB_URL` environment secrets before relying on automatic backend deployments.
+- Verify the custom domains and guest, owner and administrator journeys independently; a successful Worker deployment does not prove those journeys are configured.
+
+Administrator invitations support both new email addresses and existing iSleepRight guest accounts. For an existing account, the invitation is recorded without attempting to create a duplicate Auth user; the recipient must sign in with that account, after which the application accepts the matching verified invitation and requires MFA.
+
 ## Normal change process
 
 1. Make changes on a feature branch and open a pull request.
