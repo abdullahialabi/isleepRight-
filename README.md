@@ -1,20 +1,36 @@
 # iSleepRight
 
-iSleepRight is a South Africa-first accommodation marketplace prototype.
+iSleepRight is a South Africa-first accommodation marketplace.
 
-> **Release status:** `main` remains a product preview. Draft PR #3 prepares Supabase authentication, partner/admin workflows, live availability search, reservation holds and guest reservation history, but those changes are not deployed. The database migration and Auth settings have not been applied to the live project. Real reservation confirmation and payments remain disabled. Do not treat illustrative home-page cards as verified listings.
+> **Production status:** The frontend is deployed at [https://isleepright.abdulmercury.workers.dev](https://isleepright.abdulmercury.workers.dev), and the dedicated Supabase production database is initialized. Guest accounts, partner workflows, live availability, reservation holds and cancellation are implemented. Real payment collection is **not enabled**. The first administrator and production Auth redirect configuration still need to be completed. Illustrative homepage cards are not verified accommodation listings.
 
 ## Architecture
 
 - Supabase Auth owns identity, sessions, email verification and recovery.
 - Supabase Postgres stores application data; Row Level Security (RLS) enforces access boundaries.
-- Cloudflare hosts the frontend and may run trusted server-side endpoints and integrations.
+- Cloudflare Workers serves the frontend.
+- Supabase Edge Functions handle privileged server-side workflows.
 - Cloudflare D1 is not used for application identity or core application data.
 - Public sign-ups receive guest access only. Partner applications do not grant privileges until approved. Administrator access is invitation-only and requires MFA.
 - Never trust browser-supplied roles or user-editable metadata for authorization.
 - Never expose Supabase secret/service-role credentials in frontend code.
 
-See [the architecture decision](docs/architecture/ARCHITECTURE_DECISION_SUPABASE.md), [Authentication & Access Control](docs/architecture/AUTHENTICATION.md), [Implementation Status](docs/architecture/IMPLEMENTATION_STATUS.md), the [go-live checklist](docs/architecture/GO_LIVE_CHECKLIST.md), and the [first administrator bootstrap procedure](docs/architecture/BOOTSTRAP_FIRST_ADMIN.md).
+## Production services
+
+- Frontend: https://isleepright.abdulmercury.workers.dev
+- Supabase project: `ummydvrqtyuqcnbgclrq` (Isleepright.com, eu-west-1)
+- Edge Functions: `payment-gateway` and `invite-administrator`
+- Database: marketplace schema, RLS, service-role grants and reservation hold expiry scheduler applied.
+
+## Remaining before public bookings
+
+1. Set the Supabase Auth Site URL and redirect allowlist to the production Worker URL.
+2. Configure production email delivery and enable TOTP MFA.
+3. Bootstrap the first administrator for the intended verified email using [the controlled procedure](docs/architecture/BOOTSTRAP_FIRST_ADMIN.md).
+4. Add real accommodation providers, room types, rates, inventory and verified property content.
+5. Implement and configure a real payment provider (e.g. Paystack) with signed webhooks, reconciliation and refunds. The production mock gateway is disabled and no real payments can be taken.
+
+See [the architecture decision](docs/architecture/ARCHITECTURE_DECISION_SUPABASE.md), [Authentication & Access Control](docs/architecture/AUTHENTICATION.md), [Implementation Status](docs/architecture/IMPLEMENTATION_STATUS.md), [the go-live checklist](docs/architecture/GO_LIVE_CHECKLIST.md), and [payment lifecycle](docs/architecture/PAYMENT_LIFECYCLE.md).
 
 ## Run locally
 
