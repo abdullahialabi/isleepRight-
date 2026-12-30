@@ -48,7 +48,7 @@ export function LiveSearchResults({ results, loading, error, checkIn, checkOut, 
   );
 }
 
-export function LivePropertyPage({ property, checkIn, checkOut, guests, onBack }) {
+export function LivePropertyPage({ property, checkIn, checkOut, guests, onBack, onBook }) {
   if (!property) return null;
   const nights = Math.max(0, Math.round((new Date(`${checkOut}T00:00:00Z`) - new Date(`${checkIn}T00:00:00Z`)) / 86400000));
   return (
@@ -75,8 +75,8 @@ export function LivePropertyPage({ property, checkIn, checkOut, guests, onBack }
           <div className="live-booking-row"><span>Check-out</span><strong>{checkOut}</strong></div>
           <div className="live-booking-row"><span>Guests</span><strong>{guests}</strong></div>
           <div className="live-booking-row"><span>Available rooms</span><strong>{property.available_rooms}</strong></div>
-          <div className="booking-note"><ShieldCheck size={17}/><span>Live search is connected. Reservation confirmation and payment remain disabled until payment processing and expiry scheduling are deployed.</span></div>
-          <button className="primary-btn full" disabled>Booking opens after payment setup</button>
+          <div className="booking-note"><ShieldCheck size={17}/><span>Availability and pricing are live. Your room is reserved only after you create a time-limited hold; payment is available only in an explicitly enabled test environment.</span></div>
+          <button className="primary-btn full" onClick={onBook}>Continue to reservation <ArrowRight size={15}/></button>
         </aside>
       </div>
     </main>
