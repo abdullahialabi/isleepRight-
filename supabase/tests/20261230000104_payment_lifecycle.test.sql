@@ -49,7 +49,7 @@ from public.create_reservation(
   '30000000-0000-4000-8000-000000000020',
   '30000000-0000-4000-8000-000000000030',
   '30000000-0000-4000-8000-000000000040',
-  current_date + 10, current_date + 13, 2, '30000000-0000-4000-8000-000000000101', 0, null
+  current_date + 10, current_date + 13, 2::smallint, '30000000-0000-4000-8000-000000000101', 0::smallint, null
 );
 
 reset role;
@@ -100,7 +100,7 @@ from public.create_reservation(
   '30000000-0000-4000-8000-000000000020',
   '30000000-0000-4000-8000-000000000030',
   '30000000-0000-4000-8000-000000000040',
-  current_date + 10, current_date + 13, 2, '30000000-0000-4000-8000-000000000102', 0, null
+  current_date + 10, current_date + 13, 2, '30000000-0000-4000-8000-000000000102', 0::smallint, null
 );
 
 reset role;
@@ -115,13 +115,19 @@ select is(
   'failed payment cancels the hold and releases inventory'
 );
 
+select ok(
+  (select status = 'cancelled' from public.reservations
+   where id = current_setting('test.reservation_two')::uuid),
+  'failed payment leaves the reservation cancelled'
+);
+
 set local role authenticated;
 select set_config('test.reservation_three', reservation_id::text, true)
 from public.create_reservation(
   '30000000-0000-4000-8000-000000000020',
   '30000000-0000-4000-8000-000000000030',
   '30000000-0000-4000-8000-000000000040',
-  current_date + 10, current_date + 13, 2, '30000000-0000-4000-8000-000000000103', 0, null
+  current_date + 10, current_date + 13, 2, '30000000-0000-4000-8000-000000000103', 0::smallint, null
 );
 
 select ok(
