@@ -32,6 +32,8 @@ export default function GuestBookingsPage({ session, onBack, onSignIn }) {
   const [reservations, setReservations] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [actionBusy, setActionBusy] = useState('');
+  const [actionMessage, setActionMessage] = useState('');
   const client = getSupabaseClient();
 
   useEffect(() => {
@@ -47,7 +49,7 @@ export default function GuestBookingsPage({ session, onBack, onSignIn }) {
 
     client
       .from('reservations')
-      .select('id,reservation_code,check_in,check_out,adults,children,currency,total_amount,status,created_at,property:properties(name,city),room_type:room_types(name)')
+      .select('id,reservation_code,check_in,check_out,adults,children,currency,total_amount,status,created_at,property:properties(name,city),room_type:room_types(name),rate_plan:rate_plans(is_refundable)')
       .eq('guest_id', session.user.id)
       .order('created_at', { ascending: false })
       .then(({ data, error: queryError }) => {
@@ -59,6 +61,33 @@ export default function GuestBookingsPage({ session, onBack, onSignIn }) {
 
     return () => { active = false; };
   }, [session?.user?.id, client]);
+
+
+  const cancelHold = async (reservationId) => {
+    if (!client || actionBusy) return;
+    setActionBusy(reservationId); setActionMessage(''); setError('');
+    const { error: cancelError } = await client.rpc('cancel_unpaid_reservation', { p_reservation_id: reservationId });
+    if (cancelError) setError(cancelError.message);
+    else {
+      setReservations(rows => rows.map(row => row.id === reservationId ? { ...row, status: 'cancelled' } : row));
+      setActionMessage('The unpaid hold was cancelled and inventory released.');
+    }
+    setActionBusy('');
+  };
+
+  const requestRefund = async (reservationId) => {
+    if (!client || actionBusy) return;
+    setActionBusy(reservationId); setActionMessage(''); setError('');
+    const { data, error: refundError } = await client.functions.invoke('payment-gateway', {
+      body: { action: 'request_refund', reservation_id: reservationId },
+    });
+    if (refundError || data?.error) setError(refundError?.message || data?.error || 'Refund request failed.');
+    else {
+      setReservations(rows => rows.map(row => row.id === reservationId ? { ...row, status: data.result } : row));
+      setActionMessage('The test refund was processed. No real money was moved.');
+    }
+    setActionBusy('');
+  };
 
   if (!session) {
     return (
@@ -82,6 +111,7 @@ export default function GuestBookingsPage({ session, onBack, onSignIn }) {
       </div>
 
       {error && <div className="auth-error" role="alert">{error}</div>}
+      {actionMessage && <div className="booking-note" role="status">{actionMessage}</div>}
       {loading && <div className="live-search-empty"><Clock3 size={22}/> Loading your reservations…</div>}
       {!loading && !error && reservations.length === 0 && (
         <div className="live-search-empty">
@@ -111,7 +141,17 @@ export default function GuestBookingsPage({ session, onBack, onSignIn }) {
                 <div><span>RESERVATION TOTAL</span><strong>{formatMoney(reservation.total_amount, reservation.currency)}</strong></div>
               </div>
               {reservation.status === 'awaiting_payment' && (
-                <div className="booking-note"><ShieldCheck size={16}/><span>This reservation is awaiting payment. Payment processing is not yet enabled.</span></div>
+                <div className="booking-note"><ShieldCheck size={16}/><span>This reservation is awaiting payment. Its room hold expires after 15 minutes if payment is not completed.</span></div>
+              )}
+              {reservation.status === 'awaiting_payment' && (
+                <button className="auth-secondary" disabled={actionBusy === reservation.id} onClick={() => cancelHold(reservation.id)}>
+                  {actionBusy === reservation.id ? 'Cancelling…' : 'Cancel unpaid hold'}
+                </button>
+              )}
+              {reservation.status === 'confirmed' && reservation.rate_plan?.is_refundable === true && (
+                <button className="auth-secondary" disabled={actionBusy === reservation.id} onClick={() => requestRefund(reservation.id)}>
+                  {actionBusy === reservation.id ? 'Processing…' : 'Test refundable cancellation'}
+                </button>
               )}
             </article>
           ))}
