@@ -104,7 +104,8 @@ Deno.serve(async (request) => {
     .select("id,guest_id,status,rate_plan:rate_plans(is_refundable)")
     .eq("id", input.reservation_id).eq("guest_id", userId).maybeSingle();
   if (reservationError || !reservation) return respond({ error: "Reservation not found" }, 404, origin);
-  if (reservation.status !== "confirmed" || !reservation.rate_plan?.is_refundable) {
+  const ratePlan = Array.isArray(reservation.rate_plan) ? reservation.rate_plan[0] : reservation.rate_plan;
+  if (reservation.status !== "confirmed" || !ratePlan?.is_refundable) {
     return respond({ error: "This reservation is not eligible for a refund under its rate plan" }, 409, origin);
   }
   const { data: payment, error: paymentError } = await service.from("payment_records")
