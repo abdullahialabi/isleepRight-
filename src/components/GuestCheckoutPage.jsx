@@ -48,9 +48,14 @@ export default function GuestCheckoutPage({ session, property, checkIn, checkOut
         setNotice('Your room is held for 15 minutes, but payment is not configured in this environment. You can cancel the hold or return later.');
       } else if (checkoutData?.error) {
         setNotice(checkoutData.error);
-      } else {
+      } else if (checkoutData?.mode === 'paystack' && checkoutData?.authorization_url) {
+        window.location.assign(checkoutData.authorization_url);
+        return;
+      } else if (checkoutData?.mode === 'mock') {
         setPayment(checkoutData);
         setNotice('Test payment session created. No money will be collected in mock mode.');
+      } else {
+        setNotice('Your reservation is held temporarily, but no payment session was returned. Please check your bookings before retrying.');
       }
     } catch (err) {
       setError(err?.message || 'We could not create your reservation. Please try again.');
@@ -144,7 +149,7 @@ export default function GuestCheckoutPage({ session, property, checkIn, checkOut
           {['confirmed','cancelled','refunded','failed'].includes(reservation.status) && <button className="primary-btn full" onClick={onViewBookings}>View my bookings</button>}
         </section>
       )}
-      <p className="fine-print"><CalendarDays size={14}/> Test payment controls appear only when the non-production mock gateway is explicitly enabled. They must never be enabled in production.</p>
+      <p className="fine-print"><CalendarDays size={14}/> Your reservation is confirmed only after iSleepRight verifies the payment directly with the payment provider. Never share payment credentials with anyone.</p>
     </main>
   );
 }
