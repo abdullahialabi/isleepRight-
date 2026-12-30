@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowRight, LockKeyhole, Mail, ShieldCheck, UserRound } from
 import { getSupabaseClient } from '../lib/supabase.js';
 
 export default function AuthPage({ session, adminPortal = false, recoveryMode = false, onBack, onSignOut, onAdmin, onRecoveryComplete }) {
-  const [mode, setMode] = useState('sign_in');
+  const [mode, setMode] = useState(() => new URLSearchParams(window.location.search).get('verify') === '1' ? 'verify_email' : 'sign_in');
   const [name, setName] = useState('');
   const [dateOfBirth, setDateOfBirth] = useState('');
   const [phone, setPhone] = useState('');
@@ -11,7 +11,7 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
   const [emergencyContactName, setEmergencyContactName] = useState('');
   const [emergencyContactPhone, setEmergencyContactPhone] = useState('');
   const [verificationCode, setVerificationCode] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(() => new URLSearchParams(window.location.search).get('email') || '');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
@@ -160,7 +160,11 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
           return;
         }
         if (data.session) {
-          window.location.assign('https://app.isleepright.com');
+          await client.auth.signOut();
+          throw new Error('Email confirmation is not enabled. Please contact the iSleepRight team so email verification can be switched on before registering.');
+        }
+        if (window.location.hostname !== 'app.isleepright.com') {
+          window.location.assign('https://app.isleepright.com/?verify=1&email=' + encodeURIComponent(email.trim()));
           return;
         }
         setVerificationCode('');
@@ -202,7 +206,6 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
           }
           throw authError;
         }
-        if (!adminPortal) { window.location.assign('https://app.isleepright.com'); return; }
         setMessage('You are signed in.');
       }
     } catch (err) {
