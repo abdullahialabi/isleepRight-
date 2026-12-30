@@ -140,13 +140,22 @@ begin
     raise exception 'Payment reference not found';
   end if;
 
+  if p_event_type in ('payment.succeeded', 'payment.failed')
+     and payment_row.provider_reference is distinct from p_provider_reference then
+    raise exception 'Payment provider reference mismatch';
+  end if;
+  if p_event_type in ('refund.succeeded', 'refund.failed')
+     and payment_row.refund_reference is distinct from p_provider_reference then
+    raise exception 'Refund provider reference mismatch';
+  end if;
+
   select * into reservation_row
   from public.reservations
   where id = payment_row.reservation_id
   for update;
 
   if p_event_type = 'payment.succeeded' then
-    if payment_row.status = 'paid' then return 'already_paid'; end if;
+    if payment_row.status in ('paid', 'partially_refunded', 'refunded') then return 'already_paid'; end if;
     update public.payment_records set status = 'paid', paid_at = now()
       where id = payment_row.id;
 
