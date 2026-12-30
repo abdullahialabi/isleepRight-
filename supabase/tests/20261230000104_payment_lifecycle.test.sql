@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(9);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -55,6 +55,13 @@ set local role service_role;
 insert into public.payment_records(reservation_id, guest_id, provider, provider_reference, amount, currency, status)
 select current_setting('test.reservation_one')::uuid,
        '30000000-0000-4000-8000-000000000001', 'mock', 'mock-payment-one', 3000, 'ZAR', 'pending';
+
+select throws_ok(
+  $sql$select public.apply_payment_event('mock', 'event-bad-reference', 'not-the-payment-reference', 'payment.succeeded')$sql$,
+  'P0001',
+  'Payment provider reference mismatch',
+  'payment events must match the stored provider reference'
+);
 
 select is(
   public.apply_payment_event('mock', 'event-payment-one', 'mock-payment-one', 'payment.succeeded'),
