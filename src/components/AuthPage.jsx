@@ -202,6 +202,7 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
           }
           throw authError;
         }
+        if (!adminPortal) { window.location.assign('https://app.isleepright.com'); return; }
         setMessage('You are signed in.');
       }
     } catch (err) {
