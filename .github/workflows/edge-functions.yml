@@ -23,3 +23,6 @@ jobs:
 
       - name: Type-check payment gateway function
         run: deno check supabase/functions/payment-gateway/index.ts
+
+      - name: Type-check Paystack webhook function
+        run: deno check supabase/functions/paystack-webhook/index.ts
