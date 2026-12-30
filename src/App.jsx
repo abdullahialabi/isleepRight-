@@ -160,7 +160,7 @@ function App() {
         <button onClick={() => go('partner-apply')}>List your property</button>
         <button onClick={() => go('help')}>Help</button>
       </nav>
-      <div className="header-actions"><button className="sign-in" onClick={() => window.location.assign('https://app.isleepright.com')}>Patient app <ArrowRight size={15}/></button></div>
+      <div className="header-actions"><button className="sign-in" onClick={() => window.location.assign('https://app.isleepright.com')}>Guest Login <ArrowRight size={15}/></button></div>
       <button className="mobile-menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X/> : <Menu/>}</button>
     </header>
 
