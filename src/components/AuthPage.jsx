@@ -5,6 +5,12 @@ import { getSupabaseClient } from '../lib/supabase.js';
 export default function AuthPage({ session, adminPortal = false, recoveryMode = false, onBack, onSignOut, onAdmin, onRecoveryComplete }) {
   const [mode, setMode] = useState('sign_in');
   const [name, setName] = useState('');
+  const [dateOfBirth, setDateOfBirth] = useState('');
+  const [phone, setPhone] = useState('');
+  const [address, setAddress] = useState('');
+  const [emergencyContactName, setEmergencyContactName] = useState('');
+  const [emergencyContactPhone, setEmergencyContactPhone] = useState('');
+  const [verificationCode, setVerificationCode] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -136,14 +142,40 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
           email: email.trim(),
           password,
           options: {
-            data: { display_name: name.trim() },
-            emailRedirectTo: window.location.origin,
+            data: {
+              display_name: name.trim(),
+              date_of_birth: dateOfBirth,
+              phone: phone.trim(),
+              address: address.trim(),
+              emergency_contact_name: emergencyContactName.trim(),
+              emergency_contact_phone: emergencyContactPhone.trim(),
+            },
+            emailRedirectTo: 'https://app.isleepright.com',
           },
         });
         if (authError) throw authError;
-        setMessage(data.session
-          ? 'Your account has been created and you are signed in.'
-          : 'Check your email for the confirmation link. Your account will be ready after you confirm your email.');
+        if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+          setMode('sign_in');
+          setMessage('An account with this email already exists. Please sign in instead, or reset your password if needed.');
+          return;
+        }
+        if (data.session) {
+          window.location.assign('https://app.isleepright.com');
+          return;
+        }
+        setVerificationCode('');
+        setMode('verify_email');
+        setMessage('We sent a verification code to ' + email.trim() + '. Enter the code from that email to activate your account.');
+      } else if (mode === 'verify_email') {
+        const { data, error: verifyError } = await client.auth.verifyOtp({
+          email: email.trim(),
+          token: verificationCode.trim(),
+          type: 'signup',
+        });
+        if (verifyError) throw verifyError;
+        if (!data.session) throw new Error('Your email was verified, but we could not start your session. Please sign in.');
+        window.location.assign('https://app.isleepright.com');
+        return;
       } else if (mode === 'update_password') {
         const { error: authError } = await client.auth.updateUser({ password });
         if (authError) throw authError;
@@ -163,11 +195,23 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
           email: email.trim(),
           password,
         });
-        if (authError) throw authError;
+        if (authError) {
+          if (/invalid login credentials|invalid email or password/i.test(authError.message || '')) {
+            setMessage('We could not sign you in. If this is your first visit, create an account. If you have registered before, check your password or reset it.');
+            return;
+          }
+          throw authError;
+        }
         setMessage('You are signed in.');
       }
     } catch (err) {
-      setError(err?.message || 'We could not complete that request. Please try again.');
+      const detail = err?.message || '';
+      if (/already registered|user exists|email.*taken/i.test(detail)) {
+        setMode('sign_in');
+        setMessage('An account with this email already exists. Please sign in instead.');
+      } else {
+        setError(detail || 'We could not complete that request. Please try again.');
+      }
     } finally {
       setBusy(false);
     }
@@ -209,10 +253,12 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
         <button className="auth-back" onClick={onBack}><ArrowLeft size={16}/> Back to iSleepRight</button>
         <div className="auth-mark"><ShieldCheck size={22}/></div>
         <div className="eyebrow">{adminPortal ? "ADMINISTRATOR ACCESS" : "iSLEEPRIGHT ACCOUNT"}</div>
-        <h1>{mode === 'sign_up' ? 'Create your account.' : mode === 'forgot_password' ? 'Reset your password.' : mode === 'update_password' ? 'Choose a new password.' : adminPortal ? 'Administrator sign in.' : 'Good to see you.'}</h1>
+        <h1>{mode === 'sign_up' ? 'Create your account.' : mode === 'verify_email' ? 'Verify your email.' : mode === 'forgot_password' ? 'Reset your password.' : mode === 'update_password' ? 'Choose a new password.' : adminPortal ? 'Administrator sign in.' : 'Good to see you.'}</h1>
         <p className="auth-description">
           {mode === 'sign_up'
-            ? 'Create a guest account to prepare for your next stay.'
+            ? 'Create your guest profile to manage stays and reservations.'
+            : mode === 'verify_email'
+              ? 'Enter the six-digit code sent to ' + email + '. Your dashboard will open once your email is verified.'
             : mode === 'forgot_password'
               ? 'Enter your email and we will send a secure reset link if an account exists.'
               : mode === 'update_password'
@@ -225,26 +271,29 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
         {message && <div className="auth-success" role="status">{message}</div>}
 
         <form className="auth-form" onSubmit={submit}>
-          {mode === 'sign_up' && (
-            <label className="auth-input">
-              <span>YOUR NAME</span>
-              <div><UserRound size={17}/><input value={name} onChange={e => setName(e.target.value)} placeholder="Full name" autoComplete="name" required/></div>
-            </label>
-          )}
-          {mode !== 'update_password' && (
+          {mode === 'sign_up' && <>
+            <label className="auth-input"><span>FULL NAME</span><div><UserRound size={17}/><input value={name} onChange={e => setName(e.target.value)} placeholder="Full name" autoComplete="name" required/></div></label>
+            <label className="auth-input"><span>DATE OF BIRTH</span><input type="date" value={dateOfBirth} onChange={e => setDateOfBirth(e.target.value)} max={new Date().toISOString().slice(0,10)} autoComplete="bday" required/></label>
+            <label className="auth-input"><span>CELL PHONE NUMBER</span><input type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+27 00 000 0000" autoComplete="tel" required/></label>
+            <label className="auth-input"><span>RESIDENTIAL ADDRESS</span><textarea value={address} onChange={e => setAddress(e.target.value)} placeholder="Street address, suburb, city and postal code" autoComplete="street-address" rows={3} required/></label>
+            <label className="auth-input"><span>EMERGENCY CONTACT NAME</span><input value={emergencyContactName} onChange={e => setEmergencyContactName(e.target.value)} placeholder="Full name" required/></label>
+            <label className="auth-input"><span>EMERGENCY CONTACT CELL NUMBER</span><input type="tel" value={emergencyContactPhone} onChange={e => setEmergencyContactPhone(e.target.value)} placeholder="+27 00 000 0000" required/></label>
+          </>}
+          {mode !== 'update_password' && mode !== 'verify_email' && (
             <label className="auth-input">
               <span>EMAIL ADDRESS</span>
               <div><Mail size={17}/><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required/></div>
             </label>
           )}
-          {mode !== 'forgot_password' && (
+          {mode === 'verify_email' && <label className="auth-input"><span>EMAIL VERIFICATION CODE</span><div><Mail size={17}/><input inputMode="numeric" autoComplete="one-time-code" value={verificationCode} onChange={e => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="Enter code from your email" maxLength={8} required/></div></label>}
+          {mode !== 'forgot_password' && mode !== 'verify_email' && (
             <label className="auth-input">
               <span>PASSWORD</span>
               <div><LockKeyhole size={17}/><input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters" minLength={8} autoComplete={mode === 'sign_in' ? 'current-password' : 'new-password'} required/></div>
             </label>
           )}
           <button className="primary-btn full" type="submit" disabled={busy || !client}>
-            {busy ? 'Please wait…' : mode === 'sign_up' ? 'Create guest account' : mode === 'forgot_password' ? 'Send reset link' : mode === 'update_password' ? 'Update password' : 'Sign in'}
+            {busy ? 'Please wait…' : mode === 'sign_up' ? 'Create account' : mode === 'verify_email' ? 'Verify email and continue' : mode === 'forgot_password' ? 'Send reset link' : mode === 'update_password' ? 'Update password' : 'Sign in'}
             {!busy && <ArrowRight size={16}/>}
           </button>
         </form>
@@ -255,6 +304,7 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
             {!adminPortal && <span>New to iSleepRight? <button onClick={() => changeMode('sign_up')}>Create account</button></span>}
           </>}
           {mode === 'sign_up' && !adminPortal && <span>Already registered? <button onClick={() => changeMode('sign_in')}>Sign in</button></span>}
+          {mode === 'verify_email' && <span>Wrong email? <button onClick={() => changeMode('sign_up')}>Go back</button></span>}
           {mode === 'forgot_password' && <span>Remembered it? <button onClick={() => changeMode('sign_in')}>Back to sign in</button></span>}
           {mode === 'update_password' && <span><button onClick={() => { changeMode('sign_in'); onRecoveryComplete?.(); }}>Cancel password reset</button></span>}
         </div>
