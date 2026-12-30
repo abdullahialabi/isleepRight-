@@ -201,7 +201,8 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
         });
         if (authError) {
           if (/invalid login credentials|invalid email or password/i.test(authError.message || '')) {
-            setMessage('We could not sign you in. If this is your first visit, create an account. If you have registered before, check your password or reset it.');
+            if (adminPortal) setError('Administrator sign-in failed. Check the invited administrator email and password, or reset the password.');
+            else setMessage('We could not sign you in. If this is your first visit, create an account. If you have registered before, check your password or reset it.');
             return;
           }
           throw authError;
