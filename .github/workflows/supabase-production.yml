@@ -6,8 +6,6 @@ on:
     paths:
       - "supabase/migrations/**"
       - "supabase/functions/**"
-      - "supabase/config.toml"
-      - ".github/workflows/supabase-production.yml"
   workflow_dispatch:
 
 permissions:
@@ -18,8 +16,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate:
+    name: Validate database migrations and Edge Functions
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Supabase CLI for local tests
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.67.1
+      - name: Start local Supabase
+        id: start-supabase
+        timeout-minutes: 10
+        run: supabase start
+      - name: Run database tests
+        run: supabase test db
+      - name: Stop local Supabase
+        if: always() && steps.start-supabase.outcome == 'success'
+        run: supabase stop --no-backup
+      - name: Set up Deno
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Edge Functions
+        run: |
+          deno check supabase/functions/invite-administrator/index.ts
+          deno check supabase/functions/payment-gateway/index.ts
+
   deploy:
     name: Apply migrations and deploy Edge Functions
+    needs: validate
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production
