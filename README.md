@@ -4,6 +4,13 @@ iSleepRight is a South Africa-first accommodation marketplace.
 
 > **Production status:** The frontend is deployed at [https://isleepright.abdulmercury.workers.dev](https://isleepright.abdulmercury.workers.dev), and the dedicated Supabase production database is initialized. Guest accounts, partner workflows, live availability, reservation holds and cancellation are implemented. Real payment collection is **not enabled**. The first administrator and production Auth redirect configuration still need to be completed. Illustrative homepage cards are not verified accommodation listings.
 
+
+## Public and administrator domains
+
+The intended public domain is `https://isleepright.com`; `www.isleepright.com` redirects to it. The administrator entry point is `https://admin.isleepright.com`, separated from the guest platform. Administrator authorization remains enforced by Supabase role and AAL2 checks, not by the hostname.
+
+Custom-domain activation depends on the Cloudflare zone being Active and verified. See [the custom-domain cutover runbook](docs/operations/CUSTOM_DOMAIN_CUTOVER.md) before changing DNS. Preserve existing mail records during the website cutover.
+
 ## Architecture
 
 - Supabase Auth owns identity, sessions, email verification and recovery.
