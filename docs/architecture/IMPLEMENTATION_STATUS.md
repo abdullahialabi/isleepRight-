@@ -36,7 +36,7 @@ The connector does not expose the project's complete Auth provider, email/SMTP, 
 
 The branch now includes a guest account interface for email/password registration, sign-in, password-reset requests and password updates from a recovery link, plus a read-only My Bookings page scoped to the signed-in guest. It also includes live availability search through a public, server-side search RPC; an authenticated partner application form; a partner property workspace for draft listings, room types, rate plans, nightly rates and inventory; an AAL2-protected administrator workspace for partner and property review; an administrator invitation Edge Function; invitation acceptance; and an administrator TOTP enrollment/challenge/verification flow. The Supabase browser client uses only the public URL and publishable key, reads the current Auth session, and includes sign-out. The `.env.example` file documents the two public variables; no real credentials are committed.
 
-These flows are repository implementations only. They are not operational until the database migration is applied after staging validation, the correct Supabase Auth settings are verified, frontend environment variables are configured, the invitation Edge Function is deployed with its server-side secrets and origin allowlist, and an initial administrator is bootstrapped securely. The hold-expiry scheduler migration is prepared but not applied to the live project; payment-provider/webhook integration, real partner inventory and guest reservation creation/payment UI remain outstanding.
+These flows are repository implementations only. They are not operational until the database migration is applied after staging validation, the correct Supabase Auth settings are verified, frontend environment variables are configured, the invitation Edge Function is deployed with its server-side secrets and origin allowlist, and an initial administrator is bootstrapped securely. The hold-expiry scheduler migration is prepared but not applied to the live project. The branch now includes guest reservation creation from live search, stable idempotency keys, unpaid-hold cancellation, a server-side payment event ledger, idempotent payment confirmation/failure/refund transitions, and a mock-only payment gateway Edge Function. The mock gateway is deliberately blocked in production. A real provider adapter, signed provider webhook verification, provider reconciliation and real refund execution remain outstanding; partner inventory and production configuration are also required.
 
 ## Prepared database work (not applied)
 
@@ -58,7 +58,7 @@ This SQL has **not** been applied to the live Supabase project. It still require
 ## Current verified repository state
 
 - The current main application is a Vite/React product preview.
-- The current booking and payment journey is illustrative; it does not create live bookings or payments.
+- The live verified-property search can now create a real database reservation hold from the guest checkout screen. Payment simulation is available only when the dedicated non-production mock gateway is explicitly enabled; no real payments can be taken by this branch.
 - No Supabase client dependency or verified Supabase Auth integration is present on the production branch.
 - No secure partner or administrator authorization flow has been verified.
 - The authentication architecture document describes the intended design; it is not evidence of a deployed security implementation.
