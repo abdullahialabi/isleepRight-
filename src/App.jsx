@@ -152,7 +152,7 @@ function App() {
   }
 
   return <div className="app-shell">
-    <div className="notice-strip"><span><i className="pulse-dot" /> iSleepRight.com · SOUTH AFRICA FIRST</span><span>MARKETPLACE PREVIEW · Live availability · Test-only payment flow</span></div>
+    <div className="notice-strip"><span><i className="pulse-dot" /> iSleepRight.com · SOUTH AFRICA FIRST</span><span>MARKETPLACE PREVIEW · Live availability · Payments awaiting provider setup</span></div>
     <header className="site-header">
       <button className="brand" onClick={() => go('home')} aria-label="iSleepRight home"><img className="brand-logo" src={logo} alt="iSleepRight" /></button>
       <nav className={mobileOpen ? 'main-nav open' : 'main-nav'}>
