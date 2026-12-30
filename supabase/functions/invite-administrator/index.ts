@@ -82,6 +82,28 @@ Deno.serve(async (request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
+  // An administrator may invite an email that already has a guest account.
+  // Supabase Auth's inviteUserByEmail cannot create a second account for that email,
+  // so detect existing accounts and let their verified session accept the stored invitation.
+  let existingAuthUser: { email_confirmed_at?: string | null } | null = null;
+  let page = 1;
+  while (page <= 100) {
+    const { data: userPage, error: usersError } = await serviceClient.auth.admin.listUsers({
+      page,
+      perPage: 1000,
+    });
+    if (usersError || !userPage) {
+      return jsonResponse({ error: "Could not check existing iSleepRight accounts" }, 500, origin);
+    }
+
+    existingAuthUser = userPage.users.find(
+      (user) => (user.email || "").trim().toLowerCase() === email,
+    ) || null;
+
+    if (existingAuthUser || userPage.users.length < 1000) break;
+    page += 1;
+  }
+
   const { data: existing, error: lookupError } = await serviceClient
     .from("administrator_invitations")
     .select("id,accepted_at,accepted_user_id")
@@ -114,6 +136,21 @@ Deno.serve(async (request) => {
   }
 
   const redirectTo = new URL("/", origin).toString();
+
+  if (existingAuthUser) {
+    const verificationMessage = existingAuthUser.email_confirmed_at
+      ? "The recipient must sign in at the administrator portal with this existing account. The invitation will be accepted automatically, then MFA setup is required."
+      : "The recipient already has an account but must verify its email address first. After signing in, the invitation will be accepted automatically and MFA setup will be required.";
+
+    return jsonResponse({
+      success: true,
+      emailSent: false,
+      invitationId: invitation.id,
+      expiresAt,
+      message: `Invitation recorded for the existing iSleepRight account. No duplicate account was created. ${verificationMessage}`,
+    }, 200, origin);
+  }
+
   const { error: inviteError } = await serviceClient.auth.admin.inviteUserByEmail(email, {
     redirectTo,
   });
@@ -128,8 +165,9 @@ Deno.serve(async (request) => {
 
   return jsonResponse({
     success: true,
+    emailSent: true,
     invitationId: invitation.id,
     expiresAt,
-    message: "Administrator invitation sent. The recipient must verify their email and complete MFA setup before accessing administrator functions.",
+    message: "Administrator invitation email sent. The recipient must verify their email and complete MFA setup before accessing administrator functions.",
   }, 200, origin);
 });
