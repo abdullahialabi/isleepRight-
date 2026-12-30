@@ -5,7 +5,7 @@
 GitHub repository `abdullahialabi/isleepRight-` is the source of truth.
 
 - Frontend: `.github/workflows/build.yml` builds Vite and deploys the Worker using Wrangler to Cloudflare.
-- Database and backend: `.github/workflows/supabase-production.yml` applies versioned SQL migrations and deploys the two tracked Supabase Edge Functions.
+- Database and backend: `.github/workflows/supabase-production.yml` applies versioned SQL migrations and deploys the three tracked Supabase Edge Functions.
 - Pull-request validation: `database-tests.yml` runs the local database/pgTAP suite; `edge-functions.yml` type-checks the functions.
 - Production backend deployments use the GitHub Environment named `production`. Configure required reviewers on that environment so a human approves each production database/function deployment. Do not remove this gate for convenience.
 
@@ -49,7 +49,12 @@ The live backend has the following verified foundations:
 
 The following items remain launch blockers or require operational setup:
 
-- The deployed `payment-gateway` currently supports only the non-production mock flow. Production mock payments are disabled, and a Paystack checkout adapter plus signed webhook handler have not yet been implemented. Real payments must not be represented as available until these are implemented, configured with UMO's Paystack credentials, and tested end to end.
+- Paystack checkout, server-side transaction verification and a signed webhook receiver are implemented in the repository. They remain inactive until `PAYSTACK_SECRET_KEY` and `PAYSTACK_WEBHOOK_SECRET` are configured as Supabase Edge Function secrets, the webhook URL is registered in Paystack, and test transactions pass end to end. Production mock payments remain disabled.
+- The webhook endpoint is `https://ummydvrqtyuqcnbgclrq.supabase.co/functions/v1/paystack-webhook`. It requires no user JWT because it authenticates requests using Paystack's webhook signature; do not remove signature verification.
+- Configure Supabase Edge Function secrets `PAYSTACK_SECRET_KEY` and `PAYSTACK_WEBHOOK_SECRET` using the matching Paystack mode. Never put either secret in GitHub source, browser code, or chat. Test mode keys/secrets must be used for sandbox tests before switching to live credentials.
+- Marketplace vendor settlement is not yet implemented. Before accepting paid bookings, onboard and verify each property's settlement account, define the platform commission and fee bearer, and implement provider-supported subaccount/split settlement or an explicitly controlled payout ledger. Do not represent payment collection as automatic property-owner settlement.
+- The currently discussed UMO Paystack merchant account is Nigerian. Its default transaction currency is NGN; USD requires explicit activation. It cannot be used to charge ZAR merely because the customer is in South Africa. The Paystack function defaults `PAYSTACK_ALLOWED_CURRENCIES` to `NGN`; add `USD` only after confirming USD is enabled for that merchant. ZAR reservations must remain unavailable through this Nigerian account until iSleepRight has a South African payment provider or a separately approved, transparent currency-conversion design.
+- A separate South African Paystack merchant account could support ZAR and Paystack subaccount splits, but only if the merchant entity qualifies in South Africa and the account is activated. Paystack's South African integration supports subaccounts for marketplace partner settlements. The current Nigerian credentials must not be reused for ZAR. If a South African merchant account is approved, configure its own credentials and set `PAYSTACK_ALLOWED_CURRENCIES=ZAR`; do not mix credentials or settlement accounts across countries.
 - Supabase SMTP delivery and email confirmation must be tested with real mailboxes.
 - Enable leaked-password protection in Supabase Auth before public launch.
 - Configure the GitHub `production` environment, its required reviewer, and the `SUPABASE_ACCESS_TOKEN` / `SUPABASE_DB_URL` environment secrets before relying on automatic backend deployments.
@@ -71,7 +76,7 @@ Administrator invitations support both new email addresses and existing iSleepRi
 - Never commit `.env`, database passwords, Supabase access tokens, service-role/secret API keys, or payment credentials.
 - Browser configuration may contain only the Supabase project URL and publishable key.
 - Database migrations must be additive/backward-compatible where possible. Destructive changes, access-control changes, payment changes, or tenant-boundary changes require explicit review.
-- Do not use `functions deploy --prune`; this pipeline deploys only the two named functions and cannot delete other functions.
+- Do not use `functions deploy --prune`; this pipeline deploys only the three named functions and cannot delete other functions.
 - This pipeline intentionally does not push Auth/project configuration or alter Supabase secrets. Those settings remain separately controlled until explicitly reviewed.
 - A green frontend build does not prove custom domains, SMTP, Paystack, or guest/admin end-to-end journeys are configured. Verify those independently.
 

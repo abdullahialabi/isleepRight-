@@ -33,3 +33,6 @@ verify_jwt = true
 
 [functions.payment-gateway]
 verify_jwt = true
+
+[functions.paystack-webhook]
+verify_jwt = false

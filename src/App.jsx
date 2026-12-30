@@ -7,6 +7,7 @@ import AdminApplicationsPage from './components/AdminApplicationsPage.jsx';
 import PartnerWorkspacePage from './components/PartnerWorkspacePage.jsx';
 import GuestBookingsPage from './components/GuestBookingsPage.jsx';
 import GuestCheckoutPage from './components/GuestCheckoutPage.jsx';
+import PaymentReturnPage from './components/PaymentReturnPage.jsx';
 import { LiveSearchResults, LivePropertyPage } from './components/LiveSearchPages.jsx';
 import { getSupabaseClient } from './lib/supabase.js';
 import { Search, MapPin, CalendarDays, Users, ShieldCheck, Heart, Star, ArrowRight, Menu, X, BedDouble, Wifi, Waves, Car, Coffee, CheckCircle2, LayoutDashboard, Building2, CalendarCheck, CreditCard, TrendingUp, Bell, SlidersHorizontal, ChevronDown } from 'lucide-react';
@@ -24,7 +25,7 @@ function App() {
   const isAdminHost = window.location.hostname === 'admin.isleepright.com';
   const isWwwHost = window.location.hostname === 'www.isleepright.com';
   const isAppHost = window.location.hostname === 'app.isleepright.com';
-  const [page, setPage] = useState(() => isAdminHost ? 'auth' : isAppHost ? 'dashboard' : 'home');
+  const [page, setPage] = useState(() => isAdminHost ? 'auth' : isAppHost ? (new URLSearchParams(window.location.search).get('payment') === 'return' ? 'payment-return' : 'dashboard') : 'home');
   const [selected, setSelected] = useState(stays[0]);
   const [query, setQuery] = useState('Cape Town');
   const [guests, setGuests] = useState('2 guests');
@@ -133,6 +134,7 @@ function App() {
     if (sessionLoading) return <main className="patient-loading">Preparing your iSleepRight dashboard…</main>;
     if (!session) return <div className="patient-app-shell"><AuthPage session={null} adminPortal={false} recoveryMode={passwordRecovery} onBack={() => window.location.replace('https://isleepright.com')} onSignOut={signOut} onAdmin={() => {}} onRecoveryComplete={() => setPasswordRecovery(false)}/></div>;
     if (page === 'booking') return <div className="patient-app-shell"><GuestBookingsPage session={session} onBack={() => go('dashboard')} onSignIn={() => go('auth')}/></div>;
+    if (page === 'payment-return') return <div className="patient-app-shell"><PaymentReturnPage onViewBookings={() => { window.history.replaceState({}, '', '/'); go('booking'); }}/></div>;
     if (page === 'auth') return <div className="patient-app-shell"><AuthPage session={session} adminPortal={false} recoveryMode={passwordRecovery} onBack={() => go('dashboard')} onSignOut={signOut} onAdmin={() => {}} onRecoveryComplete={() => setPasswordRecovery(false)}/></div>;
     return <PatientDashboard session={session} onBookings={() => go('booking')} onExplore={() => window.location.replace('https://isleepright.com')} onSignOut={signOut}/>;
   }
@@ -150,7 +152,7 @@ function App() {
   }
 
   return <div className="app-shell">
-    <div className="notice-strip"><span><i className="pulse-dot" /> iSleepRight.com · SOUTH AFRICA FIRST</span><span>MARKETPLACE PREVIEW · Live availability · Test-only payment flow</span></div>
+    <div className="notice-strip"><span><i className="pulse-dot" /> iSleepRight.com · SOUTH AFRICA FIRST</span><span>MARKETPLACE PREVIEW · Live availability · Payments awaiting provider setup</span></div>
     <header className="site-header">
       <button className="brand" onClick={() => go('home')} aria-label="iSleepRight home"><img className="brand-logo" src={logo} alt="iSleepRight" /></button>
       <nav className={mobileOpen ? 'main-nav open' : 'main-nav'}>
