@@ -1520,3 +1520,17 @@ revoke all on public.user_roles, public.administrator_invitations, public.audit_
 revoke all on all tables in schema private from public, anon, authenticated;
 
 -- The Supabase service_role bypasses RLS and is reserved for trusted server-side workflows.
+
+-- The Supabase service_role bypasses RLS and is reserved for trusted server-side workflows.
+-- Grant it the data-plane privileges required by Edge Functions and administrative jobs.
+grant usage on schema public to service_role;
+grant all privileges on all tables in schema public to service_role;
+grant all privileges on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
+
+alter default privileges in schema public
+  grant all privileges on tables to service_role;
+alter default privileges in schema public
+  grant all privileges on sequences to service_role;
+alter default privileges in schema public
+  grant execute on functions to service_role;
