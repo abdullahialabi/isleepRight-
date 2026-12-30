@@ -26,7 +26,7 @@ insert into public.room_types(id, property_id, name, max_adults, max_children) v
 
 insert into public.rate_plans(id, property_id, room_type_id, name, currency, is_refundable) values
 ('30000000-0000-4000-8000-000000000040', '30000000-0000-4000-8000-000000000020',
- 'Double room', 'Standard', 'ZAR', true);
+ 'Standard', 'ZAR', true);
 
 insert into public.inventory_days(room_type_id, stay_date, quantity_total)
 select '30000000-0000-4000-8000-000000000030', current_date + d, 1
