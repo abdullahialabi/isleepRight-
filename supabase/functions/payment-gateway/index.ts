@@ -52,7 +52,7 @@ function amountInMinorUnits(amount: string | number, currency: string) {
       .split(",").map((value) => value.trim().toUpperCase()).filter(Boolean),
   );
   if (!allowedCurrencies.has(currency.toUpperCase())) {
-    throw new Error("This Paystack merchant account is not configured to charge " + currency + ". The Nigerian account defaults to NGN; USD requires separate activation. ZAR bookings need a South African payment provider.");
+    throw new Error("This Paystack merchant account is not configured to charge " + currency + ". Check the merchant country and explicitly enabled currencies before accepting payment.");
   }
   const value = Number(amount);
   if (!Number.isFinite(value) || value <= 0) throw new Error("Reservation amount is invalid");
