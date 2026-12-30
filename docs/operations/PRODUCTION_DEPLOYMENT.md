@@ -43,7 +43,7 @@ Do not replace them unless the Cloudflare deployment workflow reports an authent
 2. Pull requests run the Vite build, database tests (when Supabase files change), and Edge Function type checks (when function files change).
 3. Merge the reviewed pull request to `main`.
 4. Frontend changes automatically deploy to Cloudflare.
-5. Changes under `supabase/migrations/**`, `supabase/functions/**`, or `supabase/config.toml` start the Supabase production workflow. A required reviewer approves the `production` environment before migrations or functions are deployed.
+5. Changes under `supabase/migrations/**` or `supabase/functions/**` start the Supabase production workflow. Changes to `supabase/config.toml` are intentionally not auto-pushed because they can change project-wide Auth/API behavior; review and deploy those settings separately. A required reviewer approves the `production` environment before migrations or functions are deployed.
 6. Inspect the workflow run for the migration list and deployment result.
 
 ## Safety boundaries
