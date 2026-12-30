@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import logo from '../i seleep right logo_edited.jpg';
 import AuthPage from './components/AuthPage.jsx';
+import PatientDashboard from './components/PatientDashboard.jsx';
 import PartnerApplicationPage from './components/PartnerApplicationPage.jsx';
 import AdminApplicationsPage from './components/AdminApplicationsPage.jsx';
 import PartnerWorkspacePage from './components/PartnerWorkspacePage.jsx';
@@ -22,7 +23,8 @@ const stays = [
 function App() {
   const isAdminHost = window.location.hostname === 'admin.isleepright.com';
   const isWwwHost = window.location.hostname === 'www.isleepright.com';
-  const [page, setPage] = useState(() => isAdminHost ? 'auth' : 'home');
+  const isAppHost = window.location.hostname === 'app.isleepright.com';
+  const [page, setPage] = useState(() => isAdminHost ? 'auth' : isAppHost ? 'dashboard' : 'home');
   const [selected, setSelected] = useState(stays[0]);
   const [query, setQuery] = useState('Cape Town');
   const [guests, setGuests] = useState('2 guests');
@@ -38,6 +40,7 @@ function App() {
   const [saved, setSaved] = useState([]);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [session, setSession] = useState(null);
+  const [sessionLoading, setSessionLoading] = useState(true);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [authReturnPage, setAuthReturnPage] = useState('home');
 
@@ -49,14 +52,15 @@ function App() {
 
   useEffect(() => {
     const client = getSupabaseClient();
-    if (!client) return undefined;
+    if (!client) { setSessionLoading(false); return undefined; }
 
     let active = true;
     client.auth.getSession().then(({ data }) => {
-      if (active) setSession(data?.session ?? null);
+      if (active) { setSession(data?.session ?? null); setSessionLoading(false); }
     });
     const { data: { subscription } } = client.auth.onAuthStateChange((event, nextSession) => {
       setSession(nextSession);
+      setSessionLoading(false);
       if (event === 'SIGNED_IN' && nextSession) {
         Promise.resolve().then(() => client.rpc('accept_administrator_invitation'));
       }
@@ -75,6 +79,7 @@ function App() {
   const signOut = async () => {
     const client = getSupabaseClient();
     if (client) await client.auth.signOut();
+    if (isAppHost) { window.location.replace('https://isleepright.com'); return; }
     go('home');
   };
 
@@ -124,6 +129,14 @@ function App() {
   const openStay = (stay) => { setSelected(stay); go('property'); };
   const toggleSaved = (id) => setSaved(old => old.includes(id) ? old.filter(x => x !== id) : [...old, id]);
 
+  if (isAppHost) {
+    if (sessionLoading) return <main className="patient-loading">Preparing your iSleepRight dashboard…</main>;
+    if (!session) return <div className="patient-app-shell"><AuthPage session={null} adminPortal={false} recoveryMode={passwordRecovery} onBack={() => window.location.replace('https://isleepright.com')} onSignOut={signOut} onAdmin={() => {}} onRecoveryComplete={() => setPasswordRecovery(false)}/></div>;
+    if (page === 'booking') return <div className="patient-app-shell"><GuestBookingsPage session={session} onBack={() => go('dashboard')} onSignIn={() => go('auth')}/></div>;
+    if (page === 'auth') return <div className="patient-app-shell"><AuthPage session={session} adminPortal={false} recoveryMode={passwordRecovery} onBack={() => go('dashboard')} onSignOut={signOut} onAdmin={() => {}} onRecoveryComplete={() => setPasswordRecovery(false)}/></div>;
+    return <PatientDashboard session={session} onBookings={() => go('booking')} onExplore={() => window.location.replace('https://isleepright.com')} onSignOut={signOut}/>;
+  }
+
   if (isAdminHost) {
     return <div className="admin-host-shell">
       <header className="admin-host-header">
@@ -147,7 +160,7 @@ function App() {
         <button onClick={() => go('partner-apply')}>List your property</button>
         <button onClick={() => go('help')}>Help</button>
       </nav>
-      <div className="header-actions"><button className="text-btn" onClick={() => go('booking')}>My bookings</button><button className="sign-in" onClick={() => openAuth('home')}>{session ? 'Account' : 'Sign in'} <ArrowRight size={15}/></button></div>
+      <div className="header-actions"><button className="sign-in" onClick={() => window.location.assign('https://app.isleepright.com')}>Patient app <ArrowRight size={15}/></button></div>
       <button className="mobile-menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X/> : <Menu/>}</button>
     </header>
 
