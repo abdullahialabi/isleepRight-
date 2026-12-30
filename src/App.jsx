@@ -195,7 +195,7 @@ function App() {
     {page === 'provider' && <PartnerWorkspacePage session={session} onBack={() => go('home')} onSignIn={() => go('auth')} onApply={() => go('partner-apply')}/>}
     {page === 'admin' && <AdminApplicationsPage session={session} onBack={() => go('home')} onAccount={() => openAuth('home')}/>}
 
-    <footer className="site-footer"><div className="footer-top"><div className="brand footer-brand"><img className="brand-logo" src={logo} alt="iSleepRight" /></div><p>Book with confidence. Pay with protection.<br/>Stay with peace of mind.</p><div className="footer-links"><button onClick={()=>go('discover')}>Explore stays</button><button onClick={()=>go('provider')}>Partner with us</button><button onClick={()=>go('admin')}>Platform</button></div></div><div className="footer-bottom"><span>© 2026 iSleepRight · Blue Eagle Corp Pty Ltd</span><span>Marketplace preview · Live availability and reservation holds · No real payments</span></div></footer>
+    <footer className="site-footer"><div className="footer-top"><div className="brand footer-brand"><img className="brand-logo" src={logo} alt="iSleepRight" /></div><p>Book with confidence. Pay with protection.<br/>Stay with peace of mind.</p><div className="footer-links"><button onClick={()=>go('discover')}>Explore stays</button><button onClick={()=>go('provider')}>Partner with us</button></div></div><div className="footer-bottom"><span>© 2026 iSleepRight · Blue Eagle Corp Pty Ltd</span><span>Marketplace preview · Live availability and reservation holds · No real payments</span></div></footer>
   </div>;
 }
 
