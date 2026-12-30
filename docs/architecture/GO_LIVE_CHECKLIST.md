@@ -1,71 +1,63 @@
-# iSleepRight controlled go-live checklist
+# iSleepRight production completion checklist
 
-This checklist is a release gate. The repository branch is not a production deployment.
+The frontend and database foundation are deployed. This checklist records the remaining gates before public booking and payment acceptance.
 
-## 1. Confirm the correct project
+## 1. Production deployment
 
-- Confirm the Supabase dashboard is the dedicated iSleepRight project.
-- Confirm the project ref is `ummydvrqtyuqcnbgclrq`.
-- Confirm the connected Supabase account is the external-client project account, not Theraswift's internal project account.
-- Confirm the Cloudflare Worker/static-assets project and production domain belong to iSleepRight.
+- [x] Merge the marketplace foundation to `main`.
+- [x] Build and deploy the Cloudflare Worker.
+- [x] Connect the frontend to the dedicated iSleepRight Supabase project.
+- [x] Apply the marketplace, reservation-hold, payment-state and service-role grants migrations.
+- [x] Confirm RLS is enabled on all 15 public application tables.
+- [x] Install the one-minute reservation-hold expiry job.
+- [x] Deploy `invite-administrator` and `payment-gateway` Edge Functions with JWT verification.
+- [x] Confirm mock payments are disabled in production.
+- [x] Run the 8-assertion payment lifecycle pgTAP test in a rollback transaction against production.
 
-## 2. Configure Supabase Auth
+## 2. Supabase Auth setup — still required
 
-- Enable email/password sign-in.
-- Require email confirmation.
-- Configure production SMTP and test delivery.
-- Add exact production and staging redirect URLs.
-- Enable TOTP MFA.
-- Configure CAPTCHA and appropriate rate limits for sign-up, sign-in and password recovery.
-- Verify recovery and invitation links return to the correct application origin.
+In the correct Supabase project (`ummydvrqtyuqcnbgclrq)):
 
-## 3. Apply the database foundation
+- [ ] Set Site URL to `https://isleepright.abdulmercury.workers.dev`.
+- [ ] Add the exact production origin and required callback paths to the redirect allowlist.
+- [ ] Verify email/password sign-in and require email confirmation.
+- [ ] Configure production SMTP and test confirmation, recovery and invitation email delivery.
+- [ ] Enable TOTP MFA.
+- [ ] Configure CAPTCHA and appropriate rate limits for sign-up, sign-in and password recovery.
 
-- Review the migration and all pgTAP tests.
-- Take a verified database backup.
-- Apply the migration to a staging project first.
-- Run the security advisor and confirm RLS is enabled on every application table.
-- Run guest isolation, unverified-email, administrator AAL2, property review, search and reservation-hold tests.
-- Apply to production only after a separate release approval.
+## 3. Bootstrap the first administrator
 
-## 4. Configure the frontend
+- [ ] Confirm the intended administrator's exact email address.
+- [ ] Create and verify that Auth account.
+- [ ] Follow [BOOTSTRAP_FIRST_ADMIN.md](./BOOTSTRAP_FIRST_ADMIN.md) to grant the initial administrator role out-of-band.
+- [ ] Enrol and verify TOTP MFA.
+- [ ] Confirm AAL2-gated administrator review and invitation workflows.
 
-Set only these public variables in the GitHub Actions build environment used for the Cloudflare Worker deployment. Vite embeds them at build time, so configure them as repository/environment secrets or variables for the production build:
+## 4. Add verified marketplace inventory
 
-- `VITE_SUPABASE_URL`
-- `VITE_SUPABASE_PUBLISHABLE_KEY`
+- [ ] Onboard real accommodation providers.
+- [ ] Add accurate property identity, location, contact details, house rules and photographs.
+- [ ] Configure room types, rate plans, nightly prices and availability.
+- [ ] Review and publish each property before it appears in public search.
+- [ ] Do not present illustrative homepage cards as verified listings.
 
-Never expose `SUPABASE_SERVICE_ROLE_KEY`, database passwords or provider secrets in Vite variables or browser bundles.
+## 5. Real payments — not yet enabled
 
-## 5. Bootstrap administrator access
+- [ ] Select the payment provider (e.g. Paystack).
+- [ ] Implement server-side checkout initialization using the server-calculated reservation amount and currency.
+- [ ] Implement a separate webhook endpoint with raw-body signature verification.
+- [ ] Process duplicate, delayed, out-of-order and late-after-expiry events idempotently.
+- [ ] Implement provider reconciliation and real refund execution.
+- [ ] Store provider secrets only as Supabase Edge Function secrets.
+- [ ] Test success, failure, abandoned checkout, expiry, cancellation, refund success and refund failure in staging.
+- [ ] Keep the production mock gateway disabled.
 
-Follow [BOOTSTRAP_FIRST_ADMIN.md](./BOOTSTRAP_FIRST_ADMIN.md). Verify the initial administrator's email and TOTP MFA before using the administrator workspace.
+See [PAYMENT_LIFECYCLE.md](./PAYMENT_LIFECYCLE.md). No Paystack credentials are currently configured, and the production system cannot collect or refund money.
 
-## 6. Deploy the administrator invitation function
+## 6. Operational readiness
 
-Deploy `invite-administrator` only after the database migration and Auth configuration are ready. Configure server-side values:
-
-- `SUPABASE_URL`
-- `SUPABASE_ANON_KEY` or `SUPABASE_PUBLISHABLE_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY`
-- `ALLOWED_ORIGINS` with exact approved HTTPS origins
-
-Test an invitation end-to-end, including expiry, wrong-email rejection and MFA enforcement.
-
-## 7. Complete booking operations
-
-Before accepting reservations or money:
-
-- After applying the migration in staging, verify the pg_cron job `isleepright-expire-reservation-holds` is active and runs every minute.
-- Validate the guest checkout, unpaid-hold cancellation and payment-state transition code in staging. The review branch currently has a non-production mock gateway only; it cannot accept real money.
-- Select a provider (for example Paystack) and implement server-side checkout initiation, raw-body signature-verified webhooks, provider-event idempotency, reconciliation and real refund execution. See [PAYMENT_LIFECYCLE.md](./PAYMENT_LIFECYCLE.md).
-- Verify that payment success confirms a reservation exactly once, including duplicate, delayed and late-after-expiry events.
-- Verify that failed, abandoned and expired payments release inventory.
-- Test concurrent booking attempts against the same last room.
-
-## 8. Operational release
-
-- Add property photos/documents with controlled storage policies and review.
-- Verify partner onboarding, property submission, property approval, live search and booking in staging.
-- Configure logs, alerts, backups and incident response.
-- Obtain explicit approval before merging to the deployment branch or deploying to production.
+- [ ] Verify the end-to-end guest sign-up, partner approval, property publication and live search journey.
+- [ ] Test concurrent booking attempts for the final available room.
+- [ ] Configure production logs, alerts, backup review and incident response.
+- [ ] Review outstanding foreign-key index recommendations as real inventory and reservation volume grows.
+- [ ] Obtain separate approval before enabling real payments or representing the marketplace as open for public bookings.
