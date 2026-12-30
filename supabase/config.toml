@@ -30,3 +30,6 @@ enable_confirmations = true
 
 [functions.invite-administrator]
 verify_jwt = true
+
+[functions.payment-gateway]
+verify_jwt = true
