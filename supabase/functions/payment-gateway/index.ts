@@ -77,7 +77,16 @@ Deno.serve(async (request) => {
       provider_reference: reference, amount: reservation.total_amount,
       currency: reservation.currency, status: "pending",
     });
-    if (insertError) return respond({ error: "Could not create payment attempt" }, 500, origin);
+    if (insertError) {
+      // Another request may have created the unique active attempt concurrently.
+      const { data: concurrentAttempt } = await service.from("payment_records")
+        .select("provider_reference,status").eq("reservation_id", reservation.id)
+        .eq("provider", "mock").eq("status", "pending").maybeSingle();
+      if (concurrentAttempt?.provider_reference) {
+        return respond({ payment_reference: concurrentAttempt.provider_reference, reservation_code: reservation.reservation_code, amount: reservation.total_amount, currency: reservation.currency, mode: "mock" }, 200, origin);
+      }
+      return respond({ error: "Could not create payment attempt" }, 500, origin);
+    }
     return respond({ payment_reference: reference, reservation_code: reservation.reservation_code, amount: reservation.total_amount, currency: reservation.currency, mode: "mock" }, 200, origin);
   }
 
