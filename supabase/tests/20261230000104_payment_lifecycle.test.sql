@@ -124,7 +124,7 @@ from public.create_reservation(
   '30000000-0000-4000-8000-000000000020',
   '30000000-0000-4000-8000-000000000030',
   '30000000-0000-4000-8000-000000000040',
-  current_date + 10, current_date + 13, 2, '30000000-0000-4000-8000-000000000103', 0::smallint, null
+  current_date + 10, current_date + 13, 2::smallint, '30000000-0000-4000-8000-000000000103', 0::smallint, null
 );
 
 select ok(
