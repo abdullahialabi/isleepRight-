@@ -1,9 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const allowedOrigins = (Deno.env.get("ALLOWED_ORIGINS") || "").split(",").map((v) => v.trim()).filter(Boolean);
+const allowedOrigins = new Set([
+  ...(Deno.env.get("ALLOWED_ORIGINS") || "").split(",").map((value) => value.trim()).filter(Boolean),
+  "https://isleepright.abdulmercury.workers.dev",
+]);
 const mockEnabled = Deno.env.get("PAYMENT_MODE") === "mock"
   && Deno.env.get("ALLOW_MOCK_PAYMENTS") === "true"
-  && Deno.env.get("APP_ENV") !== "production";
+  && ["development", "staging", "test"].includes(Deno.env.get("APP_ENV") || "");
 
 function respond(body: unknown, status: number, origin: string) {
   return new Response(JSON.stringify(body), {
@@ -20,7 +23,7 @@ function respond(body: unknown, status: number, origin: string) {
 
 Deno.serve(async (request) => {
   const origin = request.headers.get("origin") || "";
-  if (!origin || !allowedOrigins.includes(origin)) return new Response("Origin not allowed", { status: 403 });
+  if (!origin || !allowedOrigins.has(origin)) return new Response("Origin not allowed", { status: 403 });
   if (request.method === "OPTIONS") return new Response("ok", {
     headers: {
       "Access-Control-Allow-Origin": origin,
