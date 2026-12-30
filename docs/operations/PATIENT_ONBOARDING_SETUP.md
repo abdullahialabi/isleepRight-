@@ -4,7 +4,7 @@
 
 Project: `ummydvrqtyuqcnbgclrq` (iSleepRight, eu-west-1).
 
-1. In **Authentication → URL Configuration**, add `https://app.isleepright.com/**` to the redirect URL allow list. Keep the public site and administrator URLs already configured.
+1. In **Authentication → Settings**, enable email confirmations. In **Authentication → URL Configuration**, add `https://app.isleepright.com/**` to the redirect URL allow list. Keep the public site and administrator URLs already configured.
 2. In **Authentication → Email Templates → Confirm signup**, configure the email to show the one-time code using `{{ .Token }}`. Include a confirmation link using `{{ .ConfirmationURL }}` as a fallback. Suggested body:
 
    ```html
