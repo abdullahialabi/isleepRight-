@@ -79,11 +79,10 @@ Deno.serve(async (request) => {
   if (event.event !== "charge.success") return json({ received: true, ignored: true });
   const data = event.data || {};
   const reference = typeof data.reference === "string" ? data.reference : "";
-  const transactionId = data.id;
   const secretKey = Deno.env.get("PAYSTACK_SECRET_KEY") || "";
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!reference || transactionId === undefined || !secretKey || !url || !serviceKey) {
+  if (!reference || !secretKey || !url || !serviceKey) {
     return json({ error: "Webhook processing is not configured or transaction data is incomplete" }, 500);
   }
 
@@ -100,7 +99,6 @@ Deno.serve(async (request) => {
   }
 
   if (verified.reference !== reference || verified.status !== "success"
-    || Number(verified.id) !== Number(transactionId)
     || Number(verified.amount) !== Number(data.amount)
     || String(verified.currency).toUpperCase() !== String(data.currency).toUpperCase()) {
     return json({ error: "Webhook transaction did not match the verified Paystack transaction" }, 409);
@@ -121,7 +119,7 @@ Deno.serve(async (request) => {
 
   const { data: result, error: rpcError } = await service.rpc("apply_payment_event", {
     p_provider: "paystack",
-    p_provider_event_id: "charge_" + String(verified.id),
+    p_provider_event_id: "charge_" + reference,
     p_provider_reference: reference,
     p_event_type: "payment.succeeded",
     p_payload: {
