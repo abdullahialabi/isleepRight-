@@ -45,14 +45,15 @@ async function validSignature(request: Request, rawBody: string) {
     const parts = modernHeader.split(",").map((part) => part.trim());
     const timestampPart = parts.find((part) => part.startsWith("t="));
     const timestamp = timestampPart ? Number(timestampPart.slice(2)) : NaN;
-    if (!Number.isFinite(timestamp) || Math.abs(Date.now() / 1000 - timestamp) > 300) return false;
-    const message = new TextEncoder().encode(String(timestamp) + "." + rawBody);
-    const expected = await hmacSha512(signingSecret, message);
-    for (const part of parts.filter((value) => value.startsWith("v1="))) {
-      const signaturePart = part.slice(3);
-      const separator = signaturePart.indexOf(":");
-      const signature = fromHex(separator >= 0 ? signaturePart.slice(separator + 1) : signaturePart);
-      if (signature && constantTimeEqual(expected, signature)) return true;
+    if (Number.isFinite(timestamp) && Math.abs(Date.now() / 1000 - timestamp) <= 300) {
+      const message = new TextEncoder().encode(String(timestamp) + "." + rawBody);
+      const expected = await hmacSha512(signingSecret, message);
+      for (const part of parts.filter((value) => value.startsWith("v1="))) {
+        const signaturePart = part.slice(3);
+        const separator = signaturePart.indexOf(":");
+        const signature = fromHex(separator >= 0 ? signaturePart.slice(separator + 1) : signaturePart);
+        if (signature && constantTimeEqual(expected, signature)) return true;
+      }
     }
   }
 
