@@ -35,7 +35,7 @@ export default function HostListingReviewDetails({ property, onClose }) {
         const bedsResult=unitIds.length?await client.from('room_beds').select('*').in('room_unit_id',unitIds):{data:[],error:null};
         if(bedsResult.error)throw bedsResult.error;
         const mediaUrls=await Promise.all(media.map(async item=>{
-          const {data:result}=await client.storage.from('property-media').createSignedUrl(item.storage_path,900);
+          const {data:result}=await client.storage.from('property-media').createSignedUrl(item.optimized_storage_path||item.storage_path,900);
           return [item.id,result?.signedUrl||''];
         }));
         const documentUrls=await Promise.all(documents.map(async item=>{
