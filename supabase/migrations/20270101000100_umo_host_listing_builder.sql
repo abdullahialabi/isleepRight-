@@ -545,8 +545,12 @@ begin
      or p.province is null or p.suburb is null or p.address_line_1 is null or p.description is null or length(trim(p.description))=0
      or (p.email is null and p.phone is null)
      or p.latitude is null or p.longitude is null or p.check_in_time is null
-     or p.check_out_time is null or p.guest_rules is null or p.cancellation_policy is null then
-    raise exception 'Complete property identity, guest-facing description, contact details, full address, map coordinates, check-in/out and guest policies';
+     or p.check_out_time is null or p.guest_rules is null or p.cancellation_policy is null
+     or p.smoking_policy is null or p.pets_policy is null or p.children_policy is null or p.parking_policy is null
+     or coalesce(array_length(p.payment_methods,1),0)=0
+     or (p.emergency_contact_phone is null and p.onsite_contact_phone is null)
+     or (p.guest_support_email is null and p.guest_support_phone is null) then
+    raise exception 'Complete property identity, description, contact details, full address, map coordinates, check-in/out, operational policies, emergency contact and guest support details';
   end if;
 
   if p.property_type='other' and nullif(trim(coalesce(p.other_property_type,'')),'') is null then
