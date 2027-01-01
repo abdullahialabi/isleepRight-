@@ -19,7 +19,7 @@ jobs:
         id: setup-cli
         uses: supabase/setup-cli@v1
         with:
-          version: 2.67.1
+          version: 3.0.0
 
       - name: Start local Supabase
         id: start-supabase
