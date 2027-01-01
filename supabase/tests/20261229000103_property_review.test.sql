@@ -284,6 +284,7 @@ select ok(
   public.review_property_listing('30000000-0000-4000-8000-000000000020', 'approved', 'Business and listing details verified'),
   'administrator with AAL2 can approve the property'
 );
+reset role;
 select ok(
   (select status = 'active' and is_published = true and reviewed_by = '30000000-0000-4000-8000-000000000001'
    from public.properties where id = '30000000-0000-4000-8000-000000000020'),
