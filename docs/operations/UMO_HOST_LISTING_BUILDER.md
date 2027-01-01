@@ -74,4 +74,4 @@ Safety information is host-declared and is not a building, fire, safety or legal
 
 ## Deliberate exclusions
 
-Booking operations beyond the existing reservation and inventory foundation, full staff invitation delivery, finance and owner settlements, payouts, advanced portfolio analytics and channel integrations remain in later milestones.
+Reservation-triggered exact-address reveal, booking operations beyond the existing reservation and inventory foundation, full staff invitation delivery, finance and owner settlements, payouts, advanced portfolio analytics and channel integrations remain in later milestones.
