@@ -512,7 +512,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
           <div className="partner-form-grid">{field('BED LENGTH (CM, OPTIONAL)',roomForm.bed_length_cm,v=>setRoomForm(s=>({...s,bed_length_cm:v})),{type:'number',min:1,step:'0.1'})}{field('BED WIDTH (CM, OPTIONAL)',roomForm.bed_width_cm,v=>setRoomForm(s=>({...s,bed_width_cm:v})),{type:'number',min:1,step:'0.1'})}</div>
           <label className="property-checkbox"><input type="checkbox" checked={roomForm.dimensions_approximate} onChange={e=>setRoomForm(s=>({...s,dimensions_approximate:e.target.checked}))}/> Bed dimensions are approximate</label>
           {roomForm.bed_type==='bunk' && <div className="partner-form-grid">{field('BUNK FRAMES',roomForm.bunk_frame_count,v=>setRoomForm(s=>({...s,bunk_frame_count:v})),{type:'number',min:1,max:20})}{field('UPPER BERTHS',roomForm.bunk_upper,v=>setRoomForm(s=>({...s,bunk_upper:v})),{type:'number',min:0,max:20})}{field('LOWER BERTHS',roomForm.bunk_lower,v=>setRoomForm(s=>({...s,bunk_lower:v})),{type:'number',min:0,max:20})}</div>}
-          {field('CAPACITY OVERRIDE REASON (ONLY IF GUEST CAPACITY EXCEEDS BED CAPACITY)',roomForm.capacity_override_note,v=>setRoomForm(s=>({...s,capacity_override_note:v}))}
+          {field('CAPACITY OVERRIDE REASON (ONLY IF GUEST CAPACITY EXCEEDS BED CAPACITY)',roomForm.capacity_override_note,v=>setRoomForm(s=>({...s,capacity_override_note:v})))}
           {area('ROOM ACCESSIBILITY NOTES',roomForm.accessibility_notes,v=>setRoomForm(s=>({...s,accessibility_notes:v})),2)}
           <button className="primary-btn" disabled={!editable||busy}><Plus size={15}/> Create room type, room unit and bed(s)</button>
         </form>
