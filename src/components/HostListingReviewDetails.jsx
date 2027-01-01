@@ -68,8 +68,8 @@ export default function HostListingReviewDetails({ property, onClose }) {
     <h3>Buildings, room types and physical inventory</h3>
     {buildings.map(item=><p key={item.id}>{item.name} · {item.floors||'—'} floors</p>)}
     {rooms.map(room=><article className="host-room-card" key={room.id}>
-      <strong>{room.name}</strong><p>{room.room_kind} · {room.pricing_unit} · {room.room_area} {room.area_unit} · {room.room_length} × {room.room_width} {room.dimension_unit} · {room.bathroom_type} bathroom · {room.max_adults} adults / {room.max_children} children</p>
-      {units.filter(unit=>unit.room_type_id===room.id).map(unit=><p key={unit.id}>{unit.unit_label}: {beds.filter(bed=>bed.room_unit_id===unit.id).map(bed=>bed.bed_type+' '+(bed.bunk_position!=='not_bunk'?bed.bunk_position+' bunk':'')).join(', ')}</p>)}
+      <strong>{room.name}</strong><p>{room.room_kind} · {room.pricing_unit} · {room.room_area} {room.area_unit} · {room.room_length} × {room.room_width} {room.dimension_unit} · {room.bathroom_type} bathroom · {room.max_adults} adults / {room.max_children} children · {room.gender_policy}</p>{room.locker_security_notes&&<p>Locker/security: {room.locker_security_notes}</p>}{room.capacity_override_note&&<p>Occupancy override ({room.capacity_override_status}): {room.capacity_override_note}</p>}
+      {units.filter(unit=>unit.room_type_id===room.id).map(unit=><p key={unit.id}>{unit.unit_label}: {beds.filter(bed=>bed.room_unit_id===unit.id).map(bed=>bed.bed_type+' '+(bed.bunk_position!=='not_bunk'?bed.bunk_frame_label+' '+bed.bunk_position+' berth':'')+(bed.bed_length_cm&&bed.bed_width_cm?' '+bed.bed_length_cm+'×'+bed.bed_width_cm+' cm':'')).join(', ')}</p>)}
     </article>)}
     <h3>Amenities</h3>
     {amenities.map(item=><p key={item.id}>{catalog.find(a=>a.id===item.amenity_id)?.name||'Amenity'} · {item.availability_status} · {item.notes}</p>)}
