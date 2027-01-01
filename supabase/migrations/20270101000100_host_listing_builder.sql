@@ -414,7 +414,9 @@ begin
     jsonb_build_object('key','host_evidence','label','Host identity and ownership / authority evidence submitted','complete',
       exists(select 1 from public.property_authority_documents d where d.property_id=target_property and d.document_type='host_identity' and d.status in ('submitted','under_review','verified'))
       and exists(select 1 from public.property_authority_documents d where d.property_id=target_property and d.document_type in ('ownership','authority_to_let') and d.status in ('submitted','under_review','verified'))),
-    jsonb_build_object('key','room_inventory','label','Room types, physical room units and beds entered','complete',room_count>0 and unit_count>0 and bed_count>0),
+    jsonb_build_object('key','room_inventory','label','Every active room type has physical units and every unit has at least one sellable bed','complete',room_count>0 and unit_count>0 and bed_count>0
+      and not exists(select 1 from public.room_types rt where rt.property_id=target_property and rt.is_active and not exists(select 1 from public.room_units u where u.room_type_id=rt.id and u.operational_status='active'))
+      and not exists(select 1 from public.room_units u where u.property_id=target_property and u.operational_status='active' and not exists(select 1 from public.beds b where b.room_unit_id=u.id and b.is_sellable))),
     jsonb_build_object('key','room_details','label','Room measurements, bathroom details and room amenities completed','complete',
       not exists(select 1 from public.room_types rt where rt.property_id=target_property and rt.is_active and (rt.room_area_m2 is null or rt.bathroom_type is null))
       and not exists(select 1 from public.room_types rt where rt.property_id=target_property and rt.is_active and not exists(select 1 from public.room_amenities ra where ra.room_type_id=rt.id))),
@@ -422,7 +424,7 @@ begin
     jsonb_build_object('key','facilities','label','Property facilities entered or confirmed none','complete',p.facilities_confirmed_none or exists(select 1 from public.property_facilities f where f.property_id=target_property)),
     jsonb_build_object('key','photos','label','Property cover photo and labelled room photo uploaded','complete',
       exists(select 1 from public.property_media m where m.property_id=target_property and m.category='property' and m.is_cover and m.alt_text<>'' and m.moderation_status<>'rejected')
-      and exists(select 1 from public.property_media m where m.property_id=target_property and m.category='room' and m.room_type_id is not null and m.alt_text<>'' and m.moderation_status<>'rejected')),
+      and not exists(select 1 from public.room_types rt where rt.property_id=target_property and rt.is_active and not exists(select 1 from public.property_media m where m.property_id=target_property and m.category='room' and m.room_type_id=rt.id and m.alt_text<>'' and m.moderation_status<>'rejected'))),
     jsonb_build_object('key','nearby','label','Nearby places added or confirmed none','complete',p.nearby_places_confirmed_none or exists(select 1 from public.property_nearby_places n where n.property_id=target_property))
   );
   select coalesce(jsonb_agg(x),'[]'::jsonb) into missing from jsonb_array_elements(items) x where (x->>'complete')::boolean is false;
