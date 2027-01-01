@@ -337,7 +337,7 @@ begin
   select count(*) into v_missing_room_count
   from public.room_types rt
   where rt.property_id=p_property_id and rt.is_active and (
-    rt.room_area is null or rt.room_area<=0 or rt.bathroom_type is null
+    rt.room_area is null or rt.room_area<=0 or rt.room_length is null or rt.room_width is null or rt.bathroom_type is null
     or not exists (select 1 from public.room_units ru where ru.room_type_id=rt.id)
     or not exists (
       select 1 from public.room_units ru join public.room_beds b on b.room_unit_id=ru.id
