@@ -612,3 +612,5 @@
 
 .host-room-row select{max-width:135px;border:1px solid #dce6e7;border-radius:7px;background:#fff;padding:6px;font-size:.72rem}
 .host-inline-check{display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:.72rem}
+
+.live-property-exact-address{font-size:.86rem;color:#526a6d;margin-top:-8px}
