@@ -481,7 +481,7 @@ begin
 end;
 $fn$;
 
-create or replace function public.get_partner_properties()
+create or replace function private.get_partner_properties_impl()
 returns setof public.properties
 language sql stable security definer set search_path = ''
 as $fn$
@@ -491,6 +491,15 @@ as $fn$
    or exists(select 1 from public.property_members pm join public.organization_memberships om on om.organization_id=p.organization_id and om.user_id=pm.user_id and om.status='active' where pm.property_id=p.id and pm.user_id=(select auth.uid()) and pm.status='active')
  )
  order by p.created_at desc;
+$fn$;
+revoke all on function private.get_partner_properties_impl() from public,anon;
+grant execute on function private.get_partner_properties_impl() to authenticated;
+
+create or replace function public.get_partner_properties()
+returns setof public.properties
+language sql stable security invoker set search_path = ''
+as $fn$
+ select * from private.get_partner_properties_impl();
 $fn$;
 revoke all on function public.get_partner_properties() from public,anon;
 grant execute on function public.get_partner_properties() to authenticated;
