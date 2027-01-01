@@ -17,7 +17,7 @@ function dateRange(start, end) {
   return dates;
 }
 
-export default function PropertyInventoryManager({ property, canManage, editable }) {
+export default function PropertyInventoryManager({ property, canManage, editable, allowRoomCreation = true }) {
   const [roomTypes, setRoomTypes] = useState([]);
   const [ratePlans, setRatePlans] = useState([]);
   const [roomForm, setRoomForm] = useState(initialRoom);
@@ -31,7 +31,7 @@ export default function PropertyInventoryManager({ property, canManage, editable
   const load = async () => {
     if (!client) return;
     const [{ data: rooms, error: roomError }, { data: rates, error: rateError }] = await Promise.all([
-      client.from('room_types').select('id,name,max_adults,max_children,bed_configuration,is_active').eq('property_id', property.id).order('created_at'),
+      client.from('room_types').select('id,name,max_adults,max_children,bed_configuration,is_active,room_kind,pricing_unit,inventory_unit').eq('property_id', property.id).order('created_at'),
       client.from('rate_plans').select('id,room_type_id,name,currency,meal_plan,is_refundable,is_active').eq('property_id', property.id).order('created_at'),
     ]);
     if (roomError || rateError) setError(roomError?.message || rateError?.message || 'Room and rate data could not be loaded.');
@@ -149,7 +149,7 @@ export default function PropertyInventoryManager({ property, canManage, editable
       <div className="property-inventory-list">
         {roomTypes.map(room => (
           <div className="property-room-row" key={room.id}>
-            <div><strong>{room.name}</strong><span>{room.max_adults} adults · {room.max_children} children{room.bed_configuration ? ` · ${room.bed_configuration}` : ''}</span></div>
+            <div><strong>{room.name}</strong><span>{room.max_adults} adults · {room.max_children} children · {room.room_kind || 'room'} · inventory per {room.pricing_unit || 'room'}{room.bed_configuration ? ' · ' + room.bed_configuration : ''}</span></div>
             <div className="property-rate-tags">{ratePlans.filter(rate => rate.room_type_id === room.id).map(rate => <span key={rate.id}>{rate.name} · {rate.currency}</span>)}</div>
           </div>
         ))}
@@ -157,7 +157,7 @@ export default function PropertyInventoryManager({ property, canManage, editable
 
       {canManage && editable && (
         <div className="property-inventory-forms">
-          <form className="property-mini-form" onSubmit={addRoomType}>
+          {allowRoomCreation && <form className="property-mini-form" onSubmit={addRoomType}>
             <h5><Plus size={14}/> Add room type</h5>
             <label className="auth-input"><span>ROOM TYPE NAME</span><input value={roomForm.name} onChange={e => setRoomForm(current => ({ ...current, name: e.target.value }))} placeholder="Double room" required maxLength={120}/></label>
             <div className="property-mini-grid">
@@ -166,7 +166,7 @@ export default function PropertyInventoryManager({ property, canManage, editable
             </div>
             <label className="auth-input"><span>BEDS (OPTIONAL)</span><input value={roomForm.bed_configuration} onChange={e => setRoomForm(current => ({ ...current, bed_configuration: e.target.value }))} placeholder="1 queen bed"/></label>
             <button className="primary-btn" type="submit" disabled={busy}>Add room type <Plus size={14}/></button>
-          </form>
+          </form>}
 
           {roomTypes.length > 0 && <form className="property-mini-form" onSubmit={addRatePlan}>
             <h5><Plus size={14}/> Add rate plan</h5>
@@ -190,10 +190,10 @@ export default function PropertyInventoryManager({ property, canManage, editable
           <div className="property-mini-grid">
             <label className="auth-input"><span>FROM DATE</span><input type="date" value={inventoryForm.start_date} onChange={e => setInventoryForm(current => ({ ...current, start_date: e.target.value }))} required/></label>
             <label className="auth-input"><span>TO DATE (INCLUSIVE)</span><input type="date" value={inventoryForm.end_date} onChange={e => setInventoryForm(current => ({ ...current, end_date: e.target.value }))} required/></label>
-            <label className="auth-input"><span>ROOMS AVAILABLE PER NIGHT</span><input type="number" min="0" max="1000" value={inventoryForm.quantity_total} onChange={e => setInventoryForm(current => ({ ...current, quantity_total: e.target.value }))} required/></label>
+            <label className="auth-input"><span>{roomTypes.find(room => room.id === ratePlans.find(rate => rate.id === inventoryForm.rate_plan_id)?.room_type_id)?.pricing_unit === 'bed' ? 'BEDS AVAILABLE PER NIGHT' : 'ROOMS AVAILABLE PER NIGHT'}</span><input type="number" min="0" max="1000" value={inventoryForm.quantity_total} onChange={e => setInventoryForm(current => ({ ...current, quantity_total: e.target.value }))} required/></label>
             <label className="auth-input"><span>NIGHTLY PRICE</span><input type="number" min="0.01" step="0.01" value={inventoryForm.amount} onChange={e => setInventoryForm(current => ({ ...current, amount: e.target.value }))} placeholder="e.g. 950.00" required/></label>
           </div>
-          <p className="muted">This sets the same room quantity and nightly price for every date in the selected range. Set rooms to 0 to close dates; existing reserved room counts are preserved.</p>
+          <p className="muted">Quantity means sellable rooms for private-room pricing or sellable beds for dormitory bed pricing. This sets the same quantity and nightly price for every date in the selected range. Set rooms to 0 to close dates; existing reserved room counts are preserved.</p>
           <button className="primary-btn" type="submit" disabled={busy}>{busy ? 'Saving calendar…' : 'Save availability & rates'} <CheckCircle2 size={15}/></button>
         </form>
       )}
