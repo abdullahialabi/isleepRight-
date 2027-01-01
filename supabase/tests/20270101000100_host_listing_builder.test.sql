@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(18);
+select plan(19);
 
 select has_table('public','property_buildings','property buildings table exists');
 select has_table('public','room_units','physical room units are modelled separately');
@@ -26,6 +26,7 @@ select ok(not has_column_privilege('authenticated','public.properties','address_
 select ok(not has_column_privilege('authenticated','public.properties','email','SELECT'),'authenticated guests cannot query host email');
 select has_function('public','get_partner_properties',array[]::text[],'scoped partner property details RPC exists');
 select ok(has_function_privilege('authenticated','public.get_partner_properties()','EXECUTE'),'authenticated partners can call the scoped property RPC');
+select ok(exists(select 1 from pg_trigger where tgrelid='public.properties'::regclass and tgname='properties_listing_audit' and not tgisinternal),'property edits are written to the audit history');
 
 select * from finish();
 rollback;
