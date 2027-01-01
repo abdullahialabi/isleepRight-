@@ -313,7 +313,7 @@ begin
  select id into target_user from auth.users where lower(email)=lower(trim(p_email));
  if target_user is null then raise exception 'This email does not have an iSleepRight account yet. Ask the person to register first.'; end if;
  insert into public.organization_memberships(organization_id,user_id,role,status,invited_by)
- values(org_id,target_user,'manager','active',(select auth.uid()))
+ values(org_id,target_user,p_role::public.membership_role,'active',(select auth.uid()))
  on conflict(organization_id,user_id) do update set role='manager',status='active',invited_by=excluded.invited_by,updated_at=now();
  insert into public.property_members(property_id,user_id,role,permissions,status,assigned_by)
  values(p_property_id,target_user,p_role,coalesce(p_permissions,'{}'::jsonb),'active',(select auth.uid()))
