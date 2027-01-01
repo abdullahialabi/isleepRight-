@@ -55,7 +55,8 @@ export default function HostListingReviewDetails({ property, onClose }) {
     <div className="partner-workspace-section-title"><div><div className="eyebrow">FULL LISTING REVIEW</div><h2>{property.name}</h2><p>{[property.city,property.province].filter(Boolean).join(', ')} · {property.property_type}</p></div><button className="auth-secondary" onClick={onClose}><ArrowLeft size={15}/> Back to review queue</button></div>
     <h3>Property identity and policies</h3>
     <p>{property.description}</p>
-    <p><MapPin size={14}/> {[property.address_line_1,property.address_line_2,property.city,property.province,property.postal_code,property.country_code].filter(Boolean).join(', ')}</p>
+    <p><MapPin size={14}/> {[property.address_line_1,property.address_line_2,property.suburb,property.city,property.province,property.postal_code,property.country_code].filter(Boolean).join(', ')}</p>
+    {property.latitude!=null&&property.longitude!=null&&<p><a href={'https://www.google.com/maps/search/?api=1&query='+property.latitude+','+property.longitude} target="_blank" rel="noreferrer">Open property map pin</a></p>}
     <p>Check-in: {property.check_in_time||'Not supplied'} · Check-out: {property.check_out_time||'Not supplied'}</p>
     <p>Guest rules: {property.guest_rules||'Not supplied'}</p><p>Cancellation: {property.cancellation_policy||'Not supplied'}</p>
     <h3><FileText size={16}/> Host identity and authority documents</h3>
@@ -63,7 +64,7 @@ export default function HostListingReviewDetails({ property, onClose }) {
     <h3>Buildings, room types and physical inventory</h3>
     {buildings.map(item=><p key={item.id}>{item.name} · {item.floors||'—'} floors</p>)}
     {rooms.map(room=><article className="host-room-card" key={room.id}>
-      <strong>{room.name}</strong><p>{room.room_kind} · {room.pricing_unit} · {room.room_area} {room.area_unit} · {room.bathroom_type} bathroom · {room.max_adults} adults / {room.max_children} children</p>
+      <strong>{room.name}</strong><p>{room.room_kind} · {room.pricing_unit} · {room.room_area} {room.area_unit} · {room.room_length} × {room.room_width} {room.dimension_unit} · {room.bathroom_type} bathroom · {room.max_adults} adults / {room.max_children} children</p>
       {units.filter(unit=>unit.room_type_id===room.id).map(unit=><p key={unit.id}>{unit.unit_label}: {beds.filter(bed=>bed.room_unit_id===unit.id).map(bed=>bed.bed_type+' '+(bed.bunk_position!=='not_bunk'?bed.bunk_position+' bunk':'')).join(', ')}</p>)}
     </article>)}
     <h3>Amenities</h3>
@@ -72,7 +73,7 @@ export default function HostListingReviewDetails({ property, onClose }) {
     <h3>Safety declarations</h3><p className="muted">Host declarations only; they are not independently certified by this record.</p>{safety.map(item=><p key={item.id}>{item.equipment_type} · {item.availability_status} · Qty {item.quantity??'—'} · {item.location_area} · {item.location_notes}</p>)}
     <h3><Image size={16}/> Photographs and media</h3>
     <div className="host-media-grid">{media.map(item=><article className="host-media-card" key={item.id}>{mediaUrls[item.id]&&<img src={mediaUrls[item.id]} alt={item.alt_text}/>}<strong>{item.media_category} {item.is_cover?'· Cover':''}</strong><small>{item.caption||item.alt_text}</small><small>Moderation: {item.moderation_status}</small></article>)}</div>
-    <h3>Nearby places</h3>{nearby.map(item=><p key={item.id}>{item.name} · {item.category} · {item.distance_value??'—'} {item.distance_unit||''} · {item.distance_source.replaceAll('_',' ')}</p>)}
+    <h3>Nearby places</h3>{nearby.map(item=><p key={item.id}>{item.name} · {item.category} · {item.distance_value??'—'} {item.distance_unit||''} · {item.distance_source.replaceAll('_',' ')} {item.latitude!=null&&item.longitude!=null&&<a href={'https://www.google.com/maps/search/?api=1&query='+item.latitude+','+item.longitude} target="_blank" rel="noreferrer"> · Map</a>}</p>)}
     <div className="booking-note"><ShieldCheck size={17}/> Check the evidence, identity documents and actual photographs before making a verification decision.</div>
   </section>;
 }
