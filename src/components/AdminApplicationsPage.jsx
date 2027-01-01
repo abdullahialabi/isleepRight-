@@ -9,6 +9,12 @@ export default function AdminApplicationsPage({ session, onBack, onAccount }) {
   const [propertyEvidence, setPropertyEvidence] = useState([]);
   const [propertyMedia, setPropertyMedia] = useState([]);
   const [propertyRooms, setPropertyRooms] = useState([]);
+  const [propertyBuildings, setPropertyBuildings] = useState([]);
+  const [propertyUnits, setPropertyUnits] = useState([]);
+  const [propertyBeds, setPropertyBeds] = useState([]);
+  const [propertyAmenities, setPropertyAmenities] = useState([]);
+  const [roomAmenities, setRoomAmenities] = useState([]);
+  const [propertyNearby, setPropertyNearby] = useState([]);
   const [propertySafety, setPropertySafety] = useState([]);
   const [propertyFacilities, setPropertyFacilities] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -41,14 +47,23 @@ export default function AdminApplicationsPage({ session, onBack, onAccount }) {
       setPendingProperties(properties || []);
       const ids = (properties || []).map(item => item.id);
       if (ids.length) {
-        const [docs, photos, rooms, safetyRows, facilitiesRows] = await Promise.all([
+        const [docs, photos, rooms, buildings, units, beds, propertyAmenityRows, safetyRows, facilitiesRows, nearbyRows] = await Promise.all([
           client.from('property_authority_documents').select('id,property_id,document_type,original_filename,status,storage_path,uploaded_at').in('property_id',ids),
           client.from('property_media').select('id,property_id,category,room_type_id,storage_path,caption,alt_text,moderation_status,is_cover').in('property_id',ids),
-          client.from('room_types').select('id,property_id,name,room_kind,room_area_m2,bathroom_type,max_adults,max_children').in('property_id',ids),
+          client.from('room_types').select('id,property_id,name,room_kind,room_area_m2,bathroom_type,max_adults,max_children,pricing_unit').in('property_id',ids),
+          client.from('property_buildings').select('id,property_id,name,floor_count').in('property_id',ids),
+          client.from('room_units').select('id,property_id,room_type_id,building_id,unit_label,floor_label,operational_status').in('property_id',ids),
+          client.from('beds').select('id,property_id,room_unit_id,label,bed_type,bunk_level,length_cm,width_cm,is_sellable').in('property_id',ids),
+          client.from('property_amenities').select('property_id,notes,availability_status,amenity_catalog(display_name,category)').in('property_id',ids),
           client.from('property_safety_declarations').select('id,property_id,feature_type,status,quantity,location_notes,details').in('property_id',ids),
           client.from('property_facilities').select('id,property_id,name,facility_type,availability_status,description,rules').in('property_id',ids),
+          client.from('property_nearby_places').select('id,property_id,name,category,distance_value,distance_unit,description,address').in('property_id',ids),
         ]);
-        const detailError = docs.error || photos.error || rooms.error || safetyRows.error || facilitiesRows.error;
+        const roomIds = (rooms.data || []).map(room => room.id);
+        const roomAmenityResult = roomIds.length
+          ? await client.from('room_amenities').select('room_type_id,quantity,notes,availability_status,amenity_catalog(display_name,category)').in('room_type_id',roomIds)
+          : { data: [], error: null };
+        const detailError = docs.error || photos.error || rooms.error || buildings.error || units.error || beds.error || propertyAmenityRows.error || roomAmenityResult.error || safetyRows.error || facilitiesRows.error || nearbyRows.error;
         if (detailError) setError(detailError.message);
         const evidenceRows = docs.data || [];
         const mediaRows = photos.data || [];
@@ -65,10 +80,16 @@ export default function AdminApplicationsPage({ session, onBack, onAccount }) {
         setPropertyEvidence(evidenceWithLinks);
         setPropertyMedia(mediaWithLinks);
         setPropertyRooms(rooms.data || []);
+        setPropertyBuildings(buildings.data || []);
+        setPropertyUnits(units.data || []);
+        setPropertyBeds(beds.data || []);
+        setPropertyAmenities(propertyAmenityRows.data || []);
+        setRoomAmenities(roomAmenityResult.data || []);
         setPropertySafety(safetyRows.data || []);
         setPropertyFacilities(facilitiesRows.data || []);
+        setPropertyNearby(nearbyRows.data || []);
       } else {
-        setPropertyEvidence([]); setPropertyMedia([]); setPropertyRooms([]); setPropertySafety([]); setPropertyFacilities([]);
+        setPropertyEvidence([]); setPropertyMedia([]); setPropertyRooms([]); setPropertyBuildings([]); setPropertyUnits([]); setPropertyBeds([]); setPropertyAmenities([]); setRoomAmenities([]); setPropertySafety([]); setPropertyFacilities([]); setPropertyNearby([]);
       }
     }
     setLoading(false);
@@ -227,6 +248,13 @@ export default function AdminApplicationsPage({ session, onBack, onAccount }) {
                   {property.description && <p className="admin-application-message">{property.description}</p>}
                   <div className="admin-listing-review-details">
                     <div><strong>Rooms</strong>{propertyRooms.filter(r=>r.property_id===property.id).map(r=><p key={r.id}>{r.name} · {r.room_kind} · {r.room_area_m2||'—'} m² · {r.bathroom_type||'bathroom not declared'}</p>)}</div>
+                    <div><strong>Buildings and physical units</strong>
+                      {propertyBuildings.filter(b=>b.property_id===property.id).map(b=><p key={b.id}>{b.name} · {b.floor_count} floors</p>)}
+                      {propertyUnits.filter(u=>u.property_id===property.id).map(u=><p key={u.id}>{propertyRooms.find(r=>r.id===u.room_type_id)?.name} · {u.unit_label} · {u.floor_label||'Floor not supplied'} · {u.operational_status} · {propertyBeds.filter(b=>b.room_unit_id===u.id).map(b=>`${b.label}: ${b.bed_type} (${b.bunk_level})${b.is_sellable?'':' — not sellable'}`).join('; ')||'No beds recorded'}</p>)}
+                    </div>
+                    <div><strong>Property amenities</strong>{propertyAmenities.filter(a=>a.property_id===property.id).map((a,i)=><p key={i}>{a.amenity_catalog?.display_name} · {a.availability_status}{a.notes? ` · ${a.notes}`:''}</p>)}</div>
+                    <div><strong>Room amenities</strong>{roomAmenities.filter(a=>propertyRooms.some(r=>r.property_id===property.id&&r.id===a.room_type_id)).map((a,i)=><p key={i}>{propertyRooms.find(r=>r.id===a.room_type_id)?.name} · {a.amenity_catalog?.display_name} · {a.availability_status}{a.quantity? ` · Qty ${a.quantity}`:''}{a.notes? ` · ${a.notes}`:''}</p>)}</div>
+                    <div><strong>Nearby places</strong>{propertyNearby.filter(n=>n.property_id===property.id).map(n=><p key={n.id}>{n.name} · {n.category} · {n.distance_value??'—'} {n.distance_unit}{n.address? ` · ${n.address}`:''}</p>)}</div>
                     <div><strong>Host evidence (private)</strong>{propertyEvidence.filter(d=>d.property_id===property.id).map(d=><p key={d.id}>{d.document_type.replaceAll('_',' ')} · {d.original_filename} · {d.status} {d.signedUrl && <>· <a href={d.signedUrl} target="_blank" rel="noreferrer">Review document</a></>}</p>)}</div>
                     <div><strong>Listing photos</strong><div className="admin-review-media">{propertyMedia.filter(m=>m.property_id===property.id).map(m=><figure key={m.id}>{m.signedUrl && <img src={m.signedUrl} alt={m.alt_text}/>}<figcaption>{m.category} · {m.caption||m.alt_text} · {m.moderation_status}</figcaption></figure>)}</div></div>
                     <div><strong>Safety declarations</strong>{propertySafety.filter(x=>x.property_id===property.id).map(x=><p key={x.id}>{x.feature_type.replaceAll('_',' ')} · {x.status} · {x.location_notes||'No location note'}</p>)}</div>
