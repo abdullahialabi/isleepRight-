@@ -52,6 +52,7 @@ export function LiveSearchResults({ results, loading, error, checkIn, checkOut, 
 
 export function LivePropertyPage({ property, checkIn, checkOut, guests, onBack, onBook }) {
   const [details, setDetails] = useState(null);
+  const [location, setLocation] = useState(null);
   const [media, setMedia] = useState([]);
   const [amenities, setAmenities] = useState([]);
   const [facilities, setFacilities] = useState([]);
@@ -67,8 +68,9 @@ export function LivePropertyPage({ property, checkIn, checkOut, guests, onBack, 
     const load = async () => {
       setDetailsLoading(true); setDetailsError('');
       try {
-        const [propertyResult, mediaResult, propertyAmenities, roomAmenities, facilityResult, safetyResult, nearbyResult] = await Promise.all([
-          client.from('properties').select('short_summary,check_in_time,check_out_time,reception_hours,quiet_hours,age_restrictions,smoking_policy,pets_policy,children_policy,parking_details,operating_status').eq('id',property.property_id).maybeSingle(),
+        const [locationResult, propertyResult, mediaResult, propertyAmenities, roomAmenities, facilityResult, safetyResult, nearbyResult] = await Promise.all([
+          client.from('public_property_locations').select('suburb,city,province,address_line_1,address_line_2,postal_code,latitude,longitude,hide_exact_address').eq('property_id',property.property_id).maybeSingle(),
+          client.from('properties').select('short_summary,check_in_time,check_out_time,reception_hours,quiet_hours,age_restrictions,smoking_policy,pets_policy,children_policy,parking_details').eq('id',property.property_id).maybeSingle(),
           client.from('property_media').select('id,storage_path,category,caption,alt_text,is_cover,sort_order').eq('property_id',property.property_id).eq('moderation_status','approved').order('sort_order'),
           client.from('property_amenities').select('amenity_catalog(display_name,category)').eq('property_id',property.property_id).eq('availability_status','available'),
           client.from('room_amenities').select('amenity_catalog(display_name,category)').eq('room_type_id',property.room_type_id).eq('availability_status','available'),
@@ -76,7 +78,7 @@ export function LivePropertyPage({ property, checkIn, checkOut, guests, onBack, 
           client.from('property_safety_declarations').select('id,feature_type,status,location_notes,details').eq('property_id',property.property_id),
           client.from('property_nearby_places').select('id,name,category,distance_value,distance_unit,description').eq('property_id',property.property_id),
         ]);
-        const firstError = propertyResult.error || mediaResult.error || propertyAmenities.error || roomAmenities.error || facilityResult.error || safetyResult.error || nearbyResult.error;
+        const firstError = locationResult.error || propertyResult.error || mediaResult.error || propertyAmenities.error || roomAmenities.error || facilityResult.error || safetyResult.error || nearbyResult.error;
         if (firstError) throw firstError;
         const photoRows = mediaResult.data || [];
         const photoLinks = await Promise.all(photoRows.map(async item => {
@@ -84,6 +86,7 @@ export function LivePropertyPage({ property, checkIn, checkOut, guests, onBack, 
           return {...item,url:error ? null : data?.signedUrl || null};
         }));
         if (!active) return;
+        setLocation(locationResult.data || null);
         setDetails(propertyResult.data || null);
         setMedia(photoLinks.filter(item=>item.url));
         setAmenities([...(propertyAmenities.data||[]),...(roomAmenities.data||[])].map(item=>item.amenity_catalog?.display_name).filter(Boolean));
@@ -107,7 +110,8 @@ export function LivePropertyPage({ property, checkIn, checkOut, guests, onBack, 
       <div className="live-property-heading">
         <div className="eyebrow">VERIFIED ACCOMMODATION LISTING</div>
         <h1>{property.property_name}</h1>
-        <p><MapPin size={15}/> {[property.city, property.province].filter(Boolean).join(', ')}</p>
+        <p><MapPin size={15}/> {[location?.suburb,property.city,property.province].filter(Boolean).join(', ')}</p>
+        {location?.address_line_1 && <p className="live-property-exact-address">{[location.address_line_1,location.address_line_2,location.postal_code].filter(Boolean).join(', ')}</p>}
       </div>
       <div className="live-property-layout">
         <section className="live-property-info">
