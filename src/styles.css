@@ -594,3 +594,8 @@
 .host-media-actions{display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px 0}
 .host-media-actions button{border:1px solid #dce6e7;border-radius:6px;background:#fff;color:#34565b;padding:5px 7px;font-size:.65rem;cursor:pointer}
 .host-media-actions button:disabled{opacity:.5;cursor:not-allowed}
+
+.host-form-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.host-room-row{justify-content:space-between;align-items:center;gap:12px}
+.host-room-row>span{min-width:0;overflow-wrap:anywhere}
+.host-room-row .auth-secondary{flex:0 0 auto}
