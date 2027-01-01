@@ -51,8 +51,8 @@ export default function HostListingBuilder({ property: initialProperty, canManag
   const [buildingForm, setBuildingForm] = useState({ name:'', floors:'' });
   const [unitForm, setUnitForm] = useState({ room_type_id:'', unit_label:'', building_id:'', floor_label:'', unit_status:'active', notes:'' });
   const [bedForm, setBedForm] = useState({ room_unit_id:'', bed_type:'single', bunk_position:'not_bunk', label:'', bunk_frame_label:'', bed_length_cm:'', bed_width_cm:'', dimensions_approximate:false });
-  const [amenityForm, setAmenityForm] = useState({ amenity_id:'', availability_status:'available', notes:'' });
-  const [roomAmenityForm, setRoomAmenityForm] = useState({ room_type_id:'', amenity_id:'', availability_status:'available', notes:'' });
+  const [amenityForm, setAmenityForm] = useState({ amenity_id:'', availability_status:'available', quantity:'', notes:'' });
+  const [roomAmenityForm, setRoomAmenityForm] = useState({ room_type_id:'', amenity_id:'', availability_status:'available', quantity:'', notes:'' });
   const [facilityForm, setFacilityForm] = useState({ facility_type:'pool_water', name:'', description:'', rules:'', availability_status:'available', opening_hours:'', dimensions:'', details:'', location_notes:'' });
   const [safetyForm, setSafetyForm] = useState({ equipment_type:'smoke_alarm', availability_status:'available', quantity:1, location_area:'common_area', location_notes:'', notes:'', equipment_details:'', inspection_date:'', cctv_coverage_areas:[], evidence_media_id:'' });
   const [nearbyForm, setNearbyForm] = useState({ name:'', category:'restaurant', distance_value:'', distance_unit:'km', travel_time_minutes:'', travel_mode:'walking', address:'', latitude:'', longitude:'', description:'' });
@@ -271,8 +271,8 @@ export default function HostListingBuilder({ property: initialProperty, canManag
     const form = isRoom ? roomAmenityForm : amenityForm;
     const table = isRoom ? 'room_amenities' : 'property_amenities';
     const payload = isRoom
-      ? {room_type_id:form.room_type_id,amenity_id:form.amenity_id,availability_status:form.availability_status,notes:form.notes || null}
-      : {property_id:property.id,amenity_id:form.amenity_id,availability_status:form.availability_status,notes:form.notes || null};
+      ? {room_type_id:form.room_type_id,amenity_id:form.amenity_id,availability_status:form.availability_status,quantity:form.quantity===''?null:Number(form.quantity),notes:form.notes || null}
+      : {property_id:property.id,amenity_id:form.amenity_id,availability_status:form.availability_status,quantity:form.quantity===''?null:Number(form.quantity),notes:form.notes || null};
     const {error:e}=await client.from(table).upsert(payload,{onConflict:isRoom?'room_type_id,amenity_id':'property_id,amenity_id'});
     if(!e) await client.from('properties').update({amenities_none_confirmed:false}).eq('id',property.id);
     setBusy(false); if(e) setError(e.message); else {setMessage('Amenity saved.');await load();}
@@ -508,10 +508,10 @@ export default function HostListingBuilder({ property: initialProperty, canManag
 
       {tab==='amenities' && <div className="host-builder-section">
         <h3>Amenities catalogue</h3><p className="muted">Every item must have a state: available, unavailable, on request or not confirmed.</p>
-        <form className="property-mini-form" onSubmit={e=>saveAmenity(e,false)}>{select('PROPERTY AMENITY',amenityForm.amenity_id,v=>setAmenityForm(s=>({...s,amenity_id:v})),catalog.filter(a=>a.applies_to!=='room').map(a=>({value:a.id,label:a.name+' · '+a.category})))}{select('STATUS',amenityForm.availability_status,v=>setAmenityForm(s=>({...s,availability_status:v})),['available','unavailable','on_request','not_confirmed'])}{field('NOTES',amenityForm.notes,v=>setAmenityForm(s=>({...s,notes:v})))}<button className="primary-btn" disabled={!editable||busy}><Plus size={14}/> Save property amenity</button></form>
-        {propertyAmenities.map(item=><div className="host-list-row" key={item.id}><span>{catalog.find(a=>a.id===item.amenity_id)?.name || 'Amenity'}</span><strong>{item.availability_status}</strong><small>{item.notes}</small></div>)}
-        <h3>Room amenities</h3><form className="property-mini-form" onSubmit={e=>saveAmenity(e,true)}>{select('ROOM TYPE',roomAmenityForm.room_type_id,v=>setRoomAmenityForm(s=>({...s,room_type_id:v})),rooms.map(r=>({value:r.id,label:r.name})))}{select('AMENITY',roomAmenityForm.amenity_id,v=>setRoomAmenityForm(s=>({...s,amenity_id:v})),catalog.filter(a=>a.applies_to!=='property').map(a=>({value:a.id,label:a.name})))}{select('STATUS',roomAmenityForm.availability_status,v=>setRoomAmenityForm(s=>({...s,availability_status:v})),['available','unavailable','on_request','not_confirmed'])}{field('NOTES',roomAmenityForm.notes,v=>setRoomAmenityForm(s=>({...s,notes:v})))}<button className="primary-btn" disabled={!editable||busy||!rooms.length}><Plus size={14}/> Save room amenity</button></form>
-        {roomAmenities.map(item=><div className="host-list-row" key={item.id}><span>{roomsById[item.room_type_id]?.name} · {catalog.find(a=>a.id===item.amenity_id)?.name}</span><strong>{item.availability_status}</strong><small>{item.notes}</small></div>)}
+        <form className="property-mini-form" onSubmit={e=>saveAmenity(e,false)}>{select('PROPERTY AMENITY',amenityForm.amenity_id,v=>setAmenityForm(s=>({...s,amenity_id:v})),catalog.filter(a=>a.applies_to!=='room').map(a=>({value:a.id,label:a.name+' · '+a.category})))}{select('STATUS',amenityForm.availability_status,v=>setAmenityForm(s=>({...s,availability_status:v})),['available','unavailable','on_request','not_confirmed'])}{field('QUANTITY (OPTIONAL)',amenityForm.quantity,v=>setAmenityForm(s=>({...s,quantity:v})),{type:'number',min:0})}{field('NOTES',amenityForm.notes,v=>setAmenityForm(s=>({...s,notes:v})))}<button className="primary-btn" disabled={!editable||busy}><Plus size={14}/> Save property amenity</button></form>
+        {propertyAmenities.map(item=><div className="host-list-row" key={item.id}><span>{catalog.find(a=>a.id===item.amenity_id)?.name || 'Amenity'}</span><strong>{item.availability_status}</strong><small>{item.quantity!=null?'Qty '+item.quantity+' · ':''}{item.notes}</small></div>)}
+        <h3>Room amenities</h3><form className="property-mini-form" onSubmit={e=>saveAmenity(e,true)}>{select('ROOM TYPE',roomAmenityForm.room_type_id,v=>setRoomAmenityForm(s=>({...s,room_type_id:v})),rooms.map(r=>({value:r.id,label:r.name})))}{select('AMENITY',roomAmenityForm.amenity_id,v=>setRoomAmenityForm(s=>({...s,amenity_id:v})),catalog.filter(a=>a.applies_to!=='property').map(a=>({value:a.id,label:a.name})))}{select('STATUS',roomAmenityForm.availability_status,v=>setRoomAmenityForm(s=>({...s,availability_status:v})),['available','unavailable','on_request','not_confirmed'])}{field('QUANTITY (OPTIONAL)',roomAmenityForm.quantity,v=>setRoomAmenityForm(s=>({...s,quantity:v})),{type:'number',min:0})}{field('NOTES',roomAmenityForm.notes,v=>setRoomAmenityForm(s=>({...s,notes:v})))}<button className="primary-btn" disabled={!editable||busy||!rooms.length}><Plus size={14}/> Save room amenity</button></form>
+        {roomAmenities.map(item=><div className="host-list-row" key={item.id}><span>{roomsById[item.room_type_id]?.name} · {catalog.find(a=>a.id===item.amenity_id)?.name}</span><strong>{item.availability_status}</strong><small>{item.quantity!=null?'Qty '+item.quantity+' · ':''}{item.notes}</small></div>)}
         <label className="property-checkbox"><input type="checkbox" checked={Boolean(property.amenities_none_confirmed)} disabled={!editable} onChange={e=>updateProperty('amenities_none_confirmed',e.target.checked)}/> No additional property amenities to declare</label>
         <button className="auth-secondary" onClick={saveProfile} disabled={!editable||busy}><Save size={14}/> Save amenity declaration</button>
       </div>}
@@ -571,7 +571,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
         {property.target_guest_types?.length>0&&<p>Suitable for: {property.target_guest_types.join(', ')}</p>}
         {property.languages_spoken?.length>0&&<p>Languages: {property.languages_spoken.join(', ')}</p>}
         {media.filter(item=>!item.room_type_id).map(item=>signedMedia[item.id]&&<img className="host-preview-image" key={item.id} src={signedMedia[item.id]} alt={item.alt_text}/>)}
-        <h3>Property amenities</h3>{propertyAmenities.map(item=><p key={item.id}>{catalog.find(a=>a.id===item.amenity_id)?.name||'Amenity'} · {item.availability_status}{item.quantity?' · Qty '+item.quantity:''}</p>)}
+        <h3>Property amenities</h3>{propertyAmenities.map(item=><p key={item.id}>{catalog.find(a=>a.id===item.amenity_id)?.name||'Amenity'} · {item.availability_status}{item.quantity!=null?' · Qty '+item.quantity:''}</p>)}
         <h3>Rooms and beds</h3>
         {rooms.map(room=><article key={room.id}>
           <strong>{room.name}</strong>
