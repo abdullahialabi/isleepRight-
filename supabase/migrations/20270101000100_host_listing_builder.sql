@@ -441,6 +441,55 @@ $fn$;
 revoke all on function public.revoke_property_member(uuid) from public,anon;
 grant execute on function public.revoke_property_member(uuid) to authenticated;
 
+create or replace function private.can_manage_property_inventory(target_property uuid)
+returns boolean language plpgsql stable security definer set search_path = ''
+as $fn$
+declare target_org uuid;
+begin
+  if target_property is null or (select auth.uid()) is null then return false; end if;
+  select organization_id into target_org from public.properties where id=target_property;
+  if target_org is null then return false; end if;
+  return private.is_org_member(target_org,'owner')
+    or exists(
+      select 1 from public.property_members pm
+      join public.organization_memberships om on om.organization_id=target_org and om.user_id=pm.user_id and om.status='active'
+      where pm.property_id=target_property and pm.user_id=(select auth.uid()) and pm.status='active'
+        and pm.role='manager' and coalesce((pm.permissions->>'inventory_manage')::boolean,false)
+    )
+    or private.has_admin_aal2();
+end;
+$fn$;
+
+drop policy if exists rate_plans_insert_for_partner on public.rate_plans;
+create policy rate_plans_insert_for_partner on public.rate_plans for insert to authenticated with check (
+  private.can_manage_property_inventory(property_id) and private.is_verified_user()
+  and exists(select 1 from public.properties p where p.id=rate_plans.property_id and p.status in ('draft','rejected'))
+);
+drop policy if exists rate_plans_update_for_partner on public.rate_plans;
+create policy rate_plans_update_for_partner on public.rate_plans for update to authenticated using (
+  private.can_manage_property_inventory(property_id) and private.is_verified_user()
+  and exists(select 1 from public.properties p where p.id=rate_plans.property_id and p.status in ('draft','rejected'))
+) with check (
+  private.can_manage_property_inventory(property_id) and private.is_verified_user()
+  and exists(select 1 from public.properties p where p.id=rate_plans.property_id and p.status in ('draft','rejected'))
+);
+drop policy if exists inventory_manage_for_partner on public.inventory_days;
+create policy inventory_manage_for_partner on public.inventory_days for all to authenticated using (
+  private.is_verified_user() and (exists(select 1 from public.room_types rt where rt.id=inventory_days.room_type_id and private.can_manage_property_inventory(rt.property_id)) or private.has_admin_aal2())
+) with check (
+  private.is_verified_user() and (exists(select 1 from public.room_types rt where rt.id=inventory_days.room_type_id and private.can_manage_property_inventory(rt.property_id)) or private.has_admin_aal2())
+);
+drop policy if exists nightly_rates_insert_for_partner on public.nightly_rates;
+create policy nightly_rates_insert_for_partner on public.nightly_rates for insert to authenticated with check (
+  exists(select 1 from public.rate_plans rp where rp.id=nightly_rates.rate_plan_id and private.can_manage_property_inventory(rp.property_id) and private.is_verified_user())
+);
+drop policy if exists nightly_rates_update_for_partner on public.nightly_rates;
+create policy nightly_rates_update_for_partner on public.nightly_rates for update to authenticated using (
+  exists(select 1 from public.rate_plans rp where rp.id=nightly_rates.rate_plan_id and private.can_manage_property_inventory(rp.property_id) and private.is_verified_user())
+) with check (
+  exists(select 1 from public.rate_plans rp where rp.id=nightly_rates.rate_plan_id and private.can_manage_property_inventory(rp.property_id) and private.is_verified_user())
+);
+
 create or replace function private.property_listing_checklist(target_property uuid)
 returns jsonb language plpgsql stable security definer set search_path = ''
 as $fn$
