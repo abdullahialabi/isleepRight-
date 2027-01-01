@@ -867,6 +867,56 @@ begin
 end;
 $function$;
 
+create or replace function private.get_public_room_type_details_impl(p_room_type_id uuid)
+returns table(
+  room_type_id uuid,name text,room_kind text,room_area_m2 numeric,bathroom_type text,
+  pricing_unit text,max_adults smallint,max_children smallint,bed_configuration text,
+  gender_policy text,accessibility_notes text,bed_layouts jsonb
+)
+language plpgsql stable security definer set search_path = ''
+as $fn$
+declare v_user_id uuid;
+begin
+  v_user_id:=(select auth.uid());
+  if p_room_type_id is null then raise exception 'Room type is required'; end if;
+  return query
+  select rt.id,rt.name,rt.room_kind,rt.room_area_m2,rt.bathroom_type,rt.pricing_unit,
+    rt.max_adults,rt.max_children,rt.bed_configuration,rt.gender_policy,rt.accessibility_notes,
+    coalesce((
+      select jsonb_agg(distinct layouts.layout order by layouts.layout::text)
+      from (
+        select jsonb_agg(jsonb_build_object(
+          'bed_type',b.bed_type,'bunk_level',b.bunk_level,
+          'length_cm',b.length_cm,'width_cm',b.width_cm
+        ) order by b.label) as layout
+        from public.room_units ru
+        join public.beds b on b.room_unit_id=ru.id
+        where ru.room_type_id=rt.id and ru.operational_status='active' and b.is_sellable
+        group by ru.id
+      ) layouts
+    ),'[]'::jsonb)
+  from public.room_types rt
+  join public.properties p on p.id=rt.property_id
+  where rt.id=p_room_type_id and rt.is_active and p.status='active' and p.is_published
+    and (v_user_id is null or p.is_published);
+end;
+$fn$;
+revoke all on function private.get_public_room_type_details_impl(uuid) from public;
+grant execute on function private.get_public_room_type_details_impl(uuid) to anon,authenticated;
+
+create or replace function public.get_public_room_type_details(p_room_type_id uuid)
+returns table(
+  room_type_id uuid,name text,room_kind text,room_area_m2 numeric,bathroom_type text,
+  pricing_unit text,max_adults smallint,max_children smallint,bed_configuration text,
+  gender_policy text,accessibility_notes text,bed_layouts jsonb
+)
+language sql stable security invoker set search_path = ''
+as $fn$
+ select * from private.get_public_room_type_details_impl(p_room_type_id);
+$fn$;
+revoke all on function public.get_public_room_type_details(uuid) from public;
+grant execute on function public.get_public_room_type_details(uuid) to anon,authenticated;
+
 -- Audit listing edits without copying sensitive values or storage paths into the audit log.
 create or replace function private.audit_property_listing_change()
 returns trigger language plpgsql security definer set search_path = ''
