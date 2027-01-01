@@ -35,6 +35,8 @@ export default function HostListingBuilder({ property: initialProperty, canManag
   const [documents, setDocuments] = useState([]);
   const [nearby, setNearby] = useState([]);
   const [rates, setRates] = useState([]);
+  const [inventory, setInventory] = useState([]);
+  const [nightlyRates, setNightlyRates] = useState([]);
   const [signedMedia, setSignedMedia] = useState({});
   const [signedDocs, setSignedDocs] = useState({});
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -85,6 +87,13 @@ export default function HostListingBuilder({ property: initialProperty, canManag
       setProperty(p); setRooms(r); setBuildings(b); setUnits(u); setCatalog(c);
       setPropertyAmenities(pa); setFacilities(f); setSafety(s); setMedia(m); setDocuments(d); setNearby(n); setRates(rp);
       setRoomAmenities(ra.filter(item => r.some(room => room.id === item.room_type_id)));
+      const [inventoryResult,nightlyResult]=await Promise.all([
+        r.length?client.from('inventory_days').select('room_type_id,stay_date,quantity_total,quantity_reserved').in('room_type_id',r.map(room=>room.id)):Promise.resolve({data:[],error:null}),
+        rp.length?client.from('nightly_rates').select('rate_plan_id,stay_date,amount').in('rate_plan_id',rp.map(rate=>rate.id)):Promise.resolve({data:[],error:null}),
+      ]);
+      if(inventoryResult.error)throw inventoryResult.error;
+      if(nightlyResult.error)throw nightlyResult.error;
+      setInventory(inventoryResult.data||[]);setNightlyRates(nightlyResult.data||[]);
       const currentUser = await client.auth.getUser();
       setTermsAccepted((consents||[]).some(item => item.terms_version==='2027-01-01' && item.privacy_version==='2027-01-01' && currentUser.data.user?.id));
       const unitIds = u.map(item => item.id);
@@ -118,23 +127,32 @@ export default function HostListingBuilder({ property: initialProperty, canManag
       Number(room.room_area)>0 && Number(room.room_length)>0 && Number(room.room_width)>0 && room.bathroom_type && units.some(unit => unit.room_type_id===room.id) && units.filter(unit => unit.room_type_id===room.id).every(unit => beds.some(bed => bed.room_unit_id===unit.id))
     );
     const hasRoomPhotos = rooms.length > 0 && rooms.every(room => media.some(item => item.room_type_id===room.id && item.moderation_status!=='rejected'));
-    const identity = documents.some(doc => doc.document_type==='identity_document');
-    const authority = documents.some(doc => ['ownership_proof','management_authority','business_registration'].includes(doc.document_type));
+    const identity = documents.some(doc => doc.document_type==='identity_document' && ['pending','approved'].includes(doc.review_status));
+    const authority = documents.some(doc => ['ownership_proof','management_authority','business_registration'].includes(doc.document_type) && ['pending','approved'].includes(doc.review_status));
     const address = Boolean(property?.name && property?.property_type && property?.province && property?.city && property?.suburb && property?.address_line_1 && property?.latitude!=null && property?.longitude!=null && property?.check_in_time && property?.check_out_time && property?.guest_rules && property?.cancellation_policy);
+    const propertyAmenitiesReady=propertyAmenities.some(item=>item.availability_status!=='not_confirmed') || property?.amenities_none_confirmed;
+    const roomAmenitiesReady=rooms.length>0 && rooms.every(room=>roomAmenities.some(item=>item.room_type_id===room.id && item.availability_status!=='not_confirmed') || property?.amenities_none_confirmed);
+    const safetyReady=(safety.length>0 && safety.every(item=>item.availability_status!=='not_confirmed')) || property?.safety_none_confirmed;
+    const facilitiesReady=(facilities.length>0 && facilities.every(item=>item.availability_status!=='not_confirmed')) || property?.facilities_none_confirmed;
+    const coverReady=media.some(item=>item.is_cover && !item.room_type_id && item.moderation_status!=='rejected' && item.rights_confirmed);
+    const hasRoomPhotos=rooms.length>0 && rooms.every(room=>media.some(item=>item.room_type_id===room.id && item.moderation_status!=='rejected' && item.rights_confirmed));
+    const today=new Date().toISOString().slice(0,10);
+    const ratesReady=rates.some(rate=>rate.is_active && nightlyRates.some(nr=>nr.rate_plan_id===rate.id && nr.stay_date>=today && inventory.some(inv=>inv.room_type_id===rate.room_type_id && inv.stay_date===nr.stay_date && inv.quantity_total>inv.quantity_reserved)));
     return [
       ['Property identity and full address',address],
       ['Host terms and privacy notice accepted',termsAccepted],
       ['Host identity and ownership / authority evidence',identity && authority],
       ['Room types, physical units, beds and dimensions',hasRoomDetails],
-      ['Room amenities and bathroom details',rooms.length>0 && rooms.every(room=>room.bathroom_type) && (rooms.every(room=>roomAmenities.some(item=>item.room_type_id===room.id)) || property?.amenities_none_confirmed)],
-      ['Safety declarations',safety.length>0 || property?.safety_none_confirmed],
-      ['Property facilities and rules',facilities.length>0 || property?.facilities_none_confirmed],
-      ['Property and room photographs',media.some(item=>item.is_cover && !item.room_type_id) && hasRoomPhotos],
+      ['Property amenities or confirmed none',propertyAmenitiesReady],
+      ['Room amenities or confirmed none',roomAmenitiesReady],
+      ['Safety declarations',safetyReady],
+      ['Property facilities and rules',facilitiesReady],
+      ['Property and room photographs with usage rights',coverReady && hasRoomPhotos],
       ['Nearby places or confirmed none',nearby.length>0 || property?.nearby_none_confirmed],
-      ['Rates and availability configured',rates.some(rate=>rate.is_active)],
+      ['Rates and physical availability configured',ratesReady],
       ['Guest preview reviewed and accuracy confirmed',Boolean(property?.previewed_at && property?.host_accuracy_confirmed_at)],
     ];
-  },[property,rooms,units,beds,media,documents,roomAmenities,safety,facilities,nearby,rates,termsAccepted]);
+  },[property,rooms,units,beds,media,documents,roomAmenities,propertyAmenities,safety,facilities,nearby,rates,inventory,nightlyRates,termsAccepted]);
   const completion = checklist.filter(item=>item[1]).length;
 
   const saveProfile = async (event) => {
