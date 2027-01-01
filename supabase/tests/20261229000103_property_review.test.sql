@@ -132,10 +132,10 @@ values
  ('30000000-0000-4000-8000-000000000020','identity_document','30000000-0000-4000-8000-000000000020/identity/id.pdf','id.pdf','30000000-0000-4000-8000-000000000002'),
  ('30000000-0000-4000-8000-000000000020','ownership_proof','30000000-0000-4000-8000-000000000020/ownership/title.pdf','title.pdf','30000000-0000-4000-8000-000000000002');
 
-insert into public.property_media (property_id,media_category,storage_path,alt_text,is_cover,uploaded_by)
-values ('30000000-0000-4000-8000-000000000020','exterior','30000000-0000-4000-8000-000000000020/exterior/cover.jpg','Exterior of the property',true,'30000000-0000-4000-8000-000000000002');
-insert into public.property_media (property_id,room_type_id,media_category,storage_path,alt_text,uploaded_by)
-values ('30000000-0000-4000-8000-000000000020','30000000-0000-4000-8000-000000000030','room','30000000-0000-4000-8000-000000000020/room/double.jpg','Double room with queen bed','30000000-0000-4000-8000-000000000002');
+insert into public.property_media (property_id,media_category,storage_path,alt_text,is_cover,uploaded_by,rights_confirmed)
+values ('30000000-0000-4000-8000-000000000020','exterior','30000000-0000-4000-8000-000000000020/exterior/cover.jpg','Exterior of the property',true,'30000000-0000-4000-8000-000000000002',true);
+insert into public.property_media (property_id,room_type_id,media_category,storage_path,alt_text,uploaded_by,rights_confirmed)
+values ('30000000-0000-4000-8000-000000000020','30000000-0000-4000-8000-000000000030','room','30000000-0000-4000-8000-000000000020/room/double.jpg','Double room with queen bed','30000000-0000-4000-8000-000000000002',true);
 
 insert into public.rate_plans (id, property_id, room_type_id, name, currency)
 values (
