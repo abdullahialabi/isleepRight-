@@ -126,9 +126,12 @@ export default function HostListingBuilder({ property: initialProperty, canManag
   useEffect(() => { setProperty(initialProperty); load(); }, [initialProperty?.id]);
 
   const checklist = useMemo(() => {
-    const hasRoomDetails = rooms.length > 0 && rooms.every(room =>
-      Number(room.room_area)>0 && Number(room.room_length)>0 && Number(room.room_width)>0 && room.bathroom_type && units.some(unit => unit.room_type_id===room.id) && units.filter(unit => unit.room_type_id===room.id).every(unit => beds.some(bed => bed.room_unit_id===unit.id))
-    );
+    const hasRoomDetails = rooms.length > 0 && rooms.every(room => {
+      const roomUnits=units.filter(unit=>unit.room_type_id===room.id);
+      const bedCapacity=roomUnits.reduce((total,unit)=>total+beds.filter(bed=>bed.room_unit_id===unit.id).reduce((sum,bed)=>sum+(['double','queen','king','sofa_bed'].includes(bed.bed_type)?2:1),0),0);
+      const exceeds=Number(room.max_adults||0)+Number(room.max_children||0)>bedCapacity;
+      return Number(room.room_area)>0 && Number(room.room_length)>0 && Number(room.room_width)>0 && room.bathroom_type && roomUnits.length>0 && roomUnits.every(unit=>beds.some(bed=>bed.room_unit_id===unit.id)) && (!exceeds || Boolean(room.capacity_override_note?.trim()));
+    });
     const identity = documents.some(doc => doc.document_type==='identity_document' && ['pending','approved'].includes(doc.review_status));
     const authority = documents.some(doc => ['ownership_proof','management_authority','business_registration'].includes(doc.document_type) && ['pending','approved'].includes(doc.review_status));
     const address = Boolean(property?.name && property?.property_type && (property?.property_type!=='other'||property?.other_property_type) && property?.description?.trim() && (property?.email||property?.phone) && property?.province && property?.city && property?.suburb && property?.address_line_1 && property?.latitude!=null && property?.longitude!=null && property?.check_in_time && property?.check_out_time && property?.guest_rules && property?.cancellation_policy);
@@ -455,7 +458,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
           <button className="primary-btn" disabled={!editable||busy}><Plus size={15}/> Create room type, room unit and bed(s)</button>
         </form>
         {rooms.map(room=><article className="host-room-card" key={room.id}>
-          <div><strong>{room.name}</strong><span>{room.room_kind} · {room.pricing_unit==='bed'?'Per bed':'Per room'} · {room.room_area} {room.area_unit} · {room.room_length} × {room.room_width} {room.dimension_unit} · {room.bathroom_type} bathroom</span><small>{room.max_adults} adults · {room.max_children} children</small></div>
+          <div><strong>{room.name}</strong><span>{room.room_kind} · {room.pricing_unit==='bed'?'Per bed':'Per room'} · {room.room_area} {room.area_unit} · {room.room_length} × {room.room_width} {room.dimension_unit} · {room.bathroom_type} bathroom</span><small>{room.max_adults} adults · {room.max_children} children · {room.gender_policy||'not applicable'}</small>{room.locker_security_notes&&<small>Lockers/security: {room.locker_security_notes}</small>}{room.capacity_override_note&&<small>Capacity override: {room.capacity_override_note} · {room.capacity_override_status}</small>}</div>
           <button className="auth-secondary" onClick={()=>addUnit(room)} disabled={!editable||busy}><Plus size={14}/> Add physical unit</button>
           {units.filter(unit=>unit.room_type_id===room.id).map(unit=><div className="host-unit-row" key={unit.id}><span><Building2 size={14}/> {unit.unit_label}</span><span>{beds.filter(bed=>bed.room_unit_id===unit.id).length} sleeping places</span><button className="auth-secondary" onClick={()=>addBed(unit)} disabled={!editable||busy}>Add bed</button>{beds.filter(bed=>bed.room_unit_id===unit.id).map(bed=><small key={bed.id}>{bed.bed_type.replaceAll('_',' ')}{bed.bunk_position!=='not_bunk'?' · '+bed.bunk_position+' bunk':''}</small>)}</div>)}
         </article>)}
