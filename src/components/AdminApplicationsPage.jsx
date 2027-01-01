@@ -32,7 +32,7 @@ export default function AdminApplicationsPage({ session, onBack, onAccount }) {
         .order('submitted_at', { ascending: true }),
       client
         .from('properties')
-        .select('id,organization_id,name,property_type,description,city,province,status,created_at')
+        .select('id,organization_id,name,property_type,description,city,province,suburb,address_line_1,address_line_2,postal_code,latitude,longitude,check_in_time,check_out_time,guest_rules,cancellation_policy,status,created_at')
         .eq('status', 'pending_review')
         .order('created_at', { ascending: true }),
     ]);
