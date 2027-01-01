@@ -883,7 +883,7 @@ begin
   select rt.id,rt.name,rt.room_kind,rt.room_area_m2,rt.bathroom_type,rt.pricing_unit,
     rt.max_adults,rt.max_children,rt.bed_configuration,rt.gender_policy,rt.accessibility_notes,
     coalesce((
-      select jsonb_agg(distinct layouts.layout order by layouts.layout::text)
+      select jsonb_agg(distinct layouts.layout)
       from (
         select jsonb_agg(jsonb_build_object(
           'bed_type',b.bed_type,'bunk_level',b.bunk_level,
