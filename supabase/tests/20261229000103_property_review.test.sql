@@ -69,7 +69,7 @@ values
   ('30000000-0000-4000-8000-000000000010', '30000000-0000-4000-8000-000000000003', 'staff', 'active');
 
 insert into public.properties (
-  id, organization_id, name, slug, property_type, city, address_line_1, latitude, longitude, facilities_confirmed_none, nearby_places_confirmed_none, safety_information_confirmed, status, is_published
+  id, organization_id, name, slug, property_type, city, address_line_1, latitude, longitude, facilities_confirmed_none, nearby_places_confirmed_none, safety_information_confirmed, host_terms_accepted_at, host_privacy_accepted_at, status, is_published
 )
 values (
   '30000000-0000-4000-8000-000000000020',
@@ -84,6 +84,8 @@ values (
   true,
   true,
   true,
+  now(),
+  now(),
   'draft',
   false
 );
