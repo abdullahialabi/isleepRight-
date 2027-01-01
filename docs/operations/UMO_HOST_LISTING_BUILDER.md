@@ -75,3 +75,8 @@ Safety information is host-declared and is not a building, fire, safety or legal
 ## Deliberate exclusions
 
 Reservation-triggered exact-address reveal, booking operations beyond the existing reservation and inventory foundation, full staff invitation delivery, finance and owner settlements, payouts, advanced portfolio analytics and channel integrations remain in later milestones.
+
+
+## Production deployment
+
+The GitHub Actions workflow targets the iSleepRight Supabase project `ummydvrqtyuqcnbgclrq`. It requires one secret in the GitHub `production` environment: `SUPABASE_ACCESS_TOKEN`. Supabase CLI v3 uses the explicit project reference and its short-lived project-scoped database login, so a database URL or database password does not need to be stored in GitHub. The workflow applies migrations, provisions the private `property-media` and `property-evidence` buckets from `supabase/config.toml`, runs advisors, and deploys the three Edge Functions.
