@@ -485,10 +485,15 @@ begin
   if p.status not in ('draft','rejected') then raise exception 'Property is not eligible for submission'; end if;
 
   if p.name is null or length(trim(p.name))=0 or p.property_type is null or p.city is null
-     or p.province is null or p.suburb is null or p.address_line_1 is null
+     or p.province is null or p.suburb is null or p.address_line_1 is null or p.description is null or length(trim(p.description))=0
+     or (p.email is null and p.phone is null)
      or p.latitude is null or p.longitude is null or p.check_in_time is null
      or p.check_out_time is null or p.guest_rules is null or p.cancellation_policy is null then
-    raise exception 'Complete property identity, full address, map coordinates, check-in/out and guest policies';
+    raise exception 'Complete property identity, guest-facing description, contact details, full address, map coordinates, check-in/out and guest policies';
+  end if;
+
+  if p.property_type='other' and nullif(trim(coalesce(p.other_property_type,'')),'') is null then
+    raise exception 'Describe the other property category';
   end if;
 
   if not exists (
