@@ -851,3 +851,5 @@ using (bucket_id='property-media' and exists (
 comment on table public.property_authority_documents is 'Private evidence metadata only; files belong in the private property-evidence bucket. Never expose storage paths to guests.';
 comment on table public.property_media is 'Guest-facing listing media metadata. Public display requires property publication and media moderation approval.';
 comment on table public.property_safety_declarations is 'Host-declared safety information, not a certification or inspection result.';
+
+-- CI validates this migration with the minimal local Supabase stack.
