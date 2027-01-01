@@ -76,7 +76,7 @@ Restrict writes to trusted server-side workflows where appropriate. Never store 
 
 ## Initial user journeys
 
-1. Guest: register with email/password -> confirm email -> sign in -> access own guest account and bookings.
+1. Guest: enter email -> receive a one-time email code -> verify -> access own guest account and bookings. If no account exists, complete the guest profile (first name, last name, date of birth, email, phone, address and emergency contact), verify the email code, then enter the guest home.
 2. Partner: register / apply -> confirm email -> submit property application -> pending review -> admin review -> approved partner role -> access only their organisation's workspace and records.
 3. Administrator: invitation -> accept and verify email -> enrol TOTP MFA -> sign in with MFA -> access permitted admin functions at AAL2.
 4. Recovery: request password reset -> Supabase Auth sends recovery email -> user completes reset -> review/revoke sessions as appropriate.
@@ -102,8 +102,8 @@ Restrict writes to trusted server-side workflows where appropriate. Never store 
 
 ## Frontend changes required
 
-- Add Register, Sign in, email confirmation, Forgot password, Reset password and Account pages using the Supabase client SDK.
-- Implemented in this branch: guest registration/sign-in/recovery UI, Supabase session observation, partner application submission/status, partner property/room/rate/inventory workspace, AAL2-gated partner/property review UI, administrator MFA enrollment/challenge, and an administrator invitation Edge Function source.
+- Add guest email-code sign-in and registration, email verification and Account pages using the Supabase client SDK. Keep invitation-only administrator password sign-in, recovery and TOTP MFA separate.
+- Implemented: guest email-code sign-in and registration, Supabase session observation, partner application submission/status, partner property/room/rate/inventory workspace, AAL2-gated partner/property review UI, administrator password sign-in and MFA enrollment/challenge, and an administrator invitation Edge Function source.
 - The admin invitation Edge Function requires `ALLOWED_ORIGINS`, `SUPABASE_URL`, a publishable/anon key and `SUPABASE_SERVICE_ROLE_KEY` in its server environment. Do not place the service-role key in Vite variables.
 - Bootstrap the first administrator through a controlled out-of-band procedure; all subsequent administrator invitations require an existing administrator at AAL2.
 - Frontend state is for presentation only; RLS and server-side functions remain the enforcement boundary.
