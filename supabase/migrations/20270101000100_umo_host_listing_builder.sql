@@ -387,8 +387,8 @@ begin
   if p_bed_type='bunk' and coalesce(p_bunk_upper,0)+coalesce(p_bunk_lower,0)<1 then
     raise exception 'At least one upper or lower bunk sleeping place is required';
   end if;
-  if p_bed_type='bunk' and (coalesce(p_bunk_frame_count,0)<greatest(coalesce(p_bunk_upper,0),coalesce(p_bunk_lower,0))) then
-    raise exception 'Bunk frame count must cover all upper and lower berths';
+  if p_bed_type='bunk' and coalesce(p_bunk_frame_count,0)<>greatest(coalesce(p_bunk_upper,0),coalesce(p_bunk_lower,0)) then
+    raise exception 'Bunk frame count must equal the greater of upper or lower berth count';
   end if;
   if p_bunk_upper<0 or p_bunk_lower<0 or p_bunk_frame_count<0 then
     raise exception 'Bunk counts cannot be negative';
