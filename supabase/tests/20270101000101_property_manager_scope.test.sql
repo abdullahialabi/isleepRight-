@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(4);
+select plan(6);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -45,6 +45,9 @@ select is(
  1,
  'property assignment creates the minimum organisation membership needed for workspace discovery'
 );
+
+select is((select count(*)::integer from public.get_partner_properties()),1,'partner property details RPC returns only assigned properties');
+select is((select count(*)::integer from public.get_partner_properties() where id='40000000-0000-4000-8000-000000000021'),0,'partner property details RPC cannot expose an unassigned property');
 
 select * from finish();
 rollback;
