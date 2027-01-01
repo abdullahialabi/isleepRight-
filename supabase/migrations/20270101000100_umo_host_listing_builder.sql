@@ -949,17 +949,23 @@ grant select on public.property_buildings,public.room_units,public.room_beds,
 grant insert,update,delete on public.property_buildings,public.room_units,public.room_beds,
   public.property_amenities,public.room_amenities,public.property_facilities,
   public.property_safety_declarations to authenticated;
+revoke insert,update on public.property_media from authenticated;
 grant delete on public.property_media to authenticated;
 grant insert (property_id,room_type_id,amenity_id,nearby_place_id,media_category,storage_path,optimized_storage_path,caption,alt_text,sort_order,is_cover,rights_confirmed,uploaded_by) on public.property_media to authenticated;
 grant update (room_type_id,amenity_id,nearby_place_id,media_category,caption,alt_text,sort_order,is_cover,rights_confirmed) on public.property_media to authenticated;
+revoke insert,update,delete on public.host_verification_documents from authenticated;
 grant select,insert (property_id,document_type,storage_path,original_filename,uploaded_by) on public.host_verification_documents to authenticated;
+revoke insert,update,delete on public.host_terms_acceptances from authenticated;
 grant select,insert (property_id,user_id,terms_version,privacy_version) on public.host_terms_acceptances to authenticated;
+revoke insert,update,delete on public.nearby_places from authenticated;
 grant select on public.nearby_places to authenticated;
 grant delete on public.nearby_places to authenticated;
 grant insert (property_id,name,category,address,latitude,longitude,distance_value,distance_unit,travel_time_minutes,travel_mode,description) on public.nearby_places to authenticated;
 grant update (name,category,address,latitude,longitude,distance_value,distance_unit,travel_time_minutes,travel_mode,description) on public.nearby_places to authenticated;
 grant usage,select on sequence public.property_verification_events_id_seq to authenticated;
 grant update (suburb,other_property_type,legal_business_name,check_in_time,check_out_time,operating_status,accessibility_notes,guest_rules,cancellation_policy,previewed_at,host_accuracy_confirmed_at,amenities_none_confirmed,facilities_none_confirmed,safety_none_confirmed,nearby_none_confirmed,short_summary,target_guest_types,languages_spoken,landmark,hide_exact_address_until_booking,reception_hours,quiet_hours,minimum_guest_age,smoking_policy,pets_policy,children_policy,parking_policy,payment_methods,emergency_contact_name,emergency_contact_phone,onsite_contact_name,onsite_contact_phone,guest_support_email,guest_support_phone,host_emergency_instructions) on public.properties to authenticated;
+revoke insert (capacity_override_status) on public.room_types from authenticated;
+revoke update (capacity_override_status) on public.room_types from authenticated;
 grant update (room_length,room_width,dimension_unit,gender_policy,locker_security_notes,capacity_override_note) on public.room_types to authenticated;
 grant insert (room_length,room_width,dimension_unit,gender_policy,locker_security_notes,capacity_override_note) on public.room_types to authenticated;
 grant insert (property_id,name,description,max_adults,max_children,bed_configuration,room_kind,pricing_unit,room_area,area_unit,bathroom_type,bathroom_count,accessibility_notes,inventory_unit) on public.room_types to authenticated;
