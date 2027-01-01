@@ -48,7 +48,7 @@ function App() {
   const [sessionLoading, setSessionLoading] = useState(true);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [authReturnPage, setAuthReturnPage] = useState('home');
-  const whatsappSupportNumber = String(import.meta.env.VITE_WHATSAPP_SUPPORT_NUMBER || '').replace(/\\D/g, '');
+  const whatsappSupportNumber = String(import.meta.env.VITE_WHATSAPP_SUPPORT_NUMBER || '').replace(/\D/g, '');
 
   useEffect(() => {
     if (isWwwHost) {
