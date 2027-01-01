@@ -565,6 +565,39 @@ $fn$;
 revoke all on function public.get_partner_properties() from public,anon;
 grant execute on function public.get_partner_properties() to authenticated;
 
+create or replace function private.get_staff_properties_impl()
+returns table(
+  id uuid,organization_id uuid,name text,slug text,description text,property_type text,
+  website text,country_code text,province text,city text,status public.property_status,
+  is_published boolean,created_at timestamptz
+)
+language sql stable security definer set search_path = ''
+as $fn$
+ select p.id,p.organization_id,p.name,p.slug,p.description,p.property_type,p.website,p.country_code,
+   p.province,p.city,p.status,p.is_published,p.created_at
+ from public.properties p
+ where (select auth.uid()) is not null and exists(
+   select 1 from public.property_members pm
+   join public.organization_memberships om on om.organization_id=p.organization_id and om.user_id=pm.user_id and om.status='active'
+   where pm.property_id=p.id and pm.user_id=(select auth.uid()) and pm.status='active' and pm.role='staff'
+ );
+$fn$;
+revoke all on function private.get_staff_properties_impl() from public,anon;
+grant execute on function private.get_staff_properties_impl() to authenticated;
+
+create or replace function public.get_staff_properties()
+returns table(
+  id uuid,organization_id uuid,name text,slug text,description text,property_type text,
+  website text,country_code text,province text,city text,status public.property_status,
+  is_published boolean,created_at timestamptz
+)
+language sql stable security invoker set search_path = ''
+as $fn$
+ select * from private.get_staff_properties_impl();
+$fn$;
+revoke all on function public.get_staff_properties() from public,anon;
+grant execute on function public.get_staff_properties() to authenticated;
+
 revoke all on function private.property_listing_checklist(uuid) from public,anon;
 grant execute on function private.property_listing_checklist(uuid) to authenticated;
 
