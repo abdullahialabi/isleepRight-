@@ -559,6 +559,10 @@ begin
     select 1 from public.nearby_places where property_id=p_property_id
   ) then raise exception 'Add nearby places or confirm that none are listed'; end if;
 
+  if exists (select 1 from public.property_media where property_id=p_property_id and rights_confirmed=false) then
+    raise exception 'Confirm usage rights for every uploaded photograph';
+  end if;
+
   if not exists (
     select 1 from public.property_media m where m.property_id=p_property_id
       and m.room_type_id is null and m.is_cover
