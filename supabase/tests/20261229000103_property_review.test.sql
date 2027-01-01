@@ -133,10 +133,10 @@ values
 insert into public.property_safety_declarations(property_id,feature_type,status,quantity,declared_by)
 values('30000000-0000-4000-8000-000000000020','smoke_alarm','available',2,'30000000-0000-4000-8000-000000000002');
 
-insert into public.property_media(property_id,category,storage_path,alt_text,is_cover,uploaded_by)
+insert into public.property_media(property_id,room_type_id,category,storage_path,alt_text,is_cover,uploaded_by)
 values
- ('30000000-0000-4000-8000-000000000020','property','30000000-0000-4000-8000-000000000020/cover.jpg','Front exterior of the property',true,'30000000-0000-4000-8000-000000000002'),
- ('30000000-0000-4000-8000-000000000020','room','30000000-0000-4000-8000-000000000020/room.jpg','Queen bedroom with en-suite bathroom',false,'30000000-0000-4000-8000-000000000002');
+ ('30000000-0000-4000-8000-000000000020',null,'property','30000000-0000-4000-8000-000000000020/cover.jpg','Front exterior of the property',true,'30000000-0000-4000-8000-000000000002'),
+ ('30000000-0000-4000-8000-000000000020','30000000-0000-4000-8000-000000000030','room','30000000-0000-4000-8000-000000000020/room.jpg','Queen bedroom with en-suite bathroom',false,'30000000-0000-4000-8000-000000000002');
 
 
 select set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000002', true);
