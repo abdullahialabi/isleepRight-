@@ -161,6 +161,19 @@ export default function HostListingBuilder({ property: initialProperty, canManag
     ];
   },[property,rooms,units,beds,media,documents,roomAmenities,propertyAmenities,safety,facilities,nearby,rates,inventory,nightlyRates,termsAccepted]);
   const completion = checklist.filter(item=>item[1]).length;
+  const activeUnits=units.filter(unit=>unit.unit_status==='active');
+  const totalBeds= beds.filter(bed=>activeUnits.some(unit=>unit.id===bed.room_unit_id)).length;
+  const totalGuestCapacity=rooms.reduce((sum,room)=>{
+    const roomUnits=activeUnits.filter(unit=>unit.room_type_id===room.id);
+    if(room.pricing_unit==='bed') return sum+roomUnits.reduce((count,unit)=>count+beds.filter(bed=>bed.room_unit_id===unit.id).length,0);
+    return sum+roomUnits.length*(Number(room.max_adults||0)+Number(room.max_children||0));
+  },0);
+  const inventoryWarnings=rooms.map(room=>{
+    const roomUnits=activeUnits.filter(unit=>unit.room_type_id===room.id);
+    const physical=room.pricing_unit==='bed'?roomUnits.reduce((count,unit)=>count+beds.filter(bed=>bed.room_unit_id===unit.id).length,0):roomUnits.length;
+    const maxConfigured=inventory.filter(item=>item.room_type_id===room.id).reduce((max,item)=>Math.max(max,Number(item.quantity_total||0)),0);
+    return maxConfigured>physical?room.name+' calendar inventory ('+maxConfigured+') exceeds physical sellable units ('+physical+')':null;
+  }).filter(Boolean);
 
   const saveProfile = async (event) => {
     event?.preventDefault();
@@ -471,6 +484,8 @@ export default function HostListingBuilder({ property: initialProperty, canManag
 
       {tab==='rooms' && <div className="host-builder-section">
         <h3>Room types, physical rooms and beds</h3><p className="muted">A room type is the sellable category; a room unit is a physical room; each bed is recorded separately. Dormitory beds are sold per bed, private rooms per room.</p>
+        <div className="host-inventory-summary"><div><strong>{buildings.length}</strong><span>Buildings</span></div><div><strong>{units.length}</strong><span>Physical rooms / dorms</span></div><div><strong>{totalBeds}</strong><span>Sleeping places</span></div><div><strong>{totalGuestCapacity}</strong><span>Declared guest capacity</span></div></div>
+        {inventoryWarnings.map(warning=><div className="auth-error" key={warning}>{warning}</div>)}
         <form className="property-mini-form" onSubmit={addRoom}>
           {field('ROOM TYPE NAME',roomForm.name,v=>setRoomForm(s=>({...s,name:v})),{required:true})}
           {area('ROOM DESCRIPTION',roomForm.description,v=>setRoomForm(s=>({...s,description:v})),2)}
