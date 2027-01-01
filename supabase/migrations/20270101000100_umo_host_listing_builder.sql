@@ -147,10 +147,12 @@ create table if not exists public.room_beds (
   dimensions_approximate boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  check ((bed_type = 'bunk' and bunk_position in ('upper','lower')) or
+  check ((bed_type = 'bunk' and bunk_position in ('upper','lower') and nullif(trim(bunk_frame_label),'') is not null) or
          (bed_type <> 'bunk' and bunk_position = 'not_bunk'))
 );
 create index if not exists room_beds_unit_idx on public.room_beds(room_unit_id);
+create unique index if not exists room_beds_bunk_frame_position_unique
+  on public.room_beds(room_unit_id,bunk_frame_label,bunk_position) where bed_type='bunk';
 
 create table if not exists public.amenity_catalog (
   id uuid primary key default gen_random_uuid(),
