@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Building2, CheckCircle2, Clock3, Edit3, Plus, Send, ShieldCheck } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase.js';
 import PropertyInventoryManager from './PropertyInventoryManager.jsx';
+import HostListingBuilder from './HostListingBuilder.jsx';
 
 const emptyForm = {
   organization_id: '',
@@ -45,9 +46,11 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [selectedBuilderId, setSelectedBuilderId] = useState('');
 
   const client = getSupabaseClient();
   const canManage = memberships.some(item => ['owner', 'manager'].includes(item.role));
+  const builderProperty = properties.find(item => item.id === selectedBuilderId);
 
   const loadWorkspace = async () => {
     if (!client || !session) {
@@ -222,6 +225,7 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
         )}
 
         {!loading && memberships.length > 0 && <>
+          {builderProperty && <HostListingBuilder property={builderProperty} canManage={canManage} onClose={() => setSelectedBuilderId('')} onSaved={loadWorkspace}/>}
           <section className="partner-workspace-card">
             <div className="partner-workspace-section-title"><div><div className="eyebrow">YOUR ORGANISATIONS</div><h2>Approved partner access</h2></div><span className="partner-role-pill">{memberships.map(item => item.role).join(', ')}</span></div>
             {organizations.map(org => <div className="partner-org-row" key={org.id}><Building2 size={16}/><span>{org.display_name}</span></div>)}
@@ -239,7 +243,8 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
                   </div>
                   {property.verification_note && <p className="partner-review-note">Review note: {property.verification_note}</p>}
                   <div className="partner-property-actions">
-                    {canManage && ['draft', 'rejected'].includes(property.status) && <button className="auth-secondary" onClick={() => startEdit(property)}><Edit3 size={14}/> Edit draft</button>}
+                    {canManage && <button className="auth-secondary" onClick={() => setSelectedBuilderId(property.id)}><Building2 size={14}/> Open listing builder</button>}
+                    {canManage && ['draft', 'rejected'].includes(property.status) && <button className="auth-secondary" onClick={() => startEdit(property)}><Edit3 size={14}/> Edit basic details</button>}
                     {canManage && ['draft', 'rejected'].includes(property.status) && <button className="primary-btn" onClick={() => submitForReview(property)} disabled={busy}><Send size={14}/> Submit for review</button>}
                     {property.status === 'active' && <span className="partner-published-note"><CheckCircle2 size={14}/> Public listing</span>}
                     {property.status === 'pending_review' && <span className="partner-published-note"><Clock3 size={14}/> Awaiting review</span>}
