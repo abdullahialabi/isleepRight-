@@ -246,6 +246,17 @@ export default function AdminApplicationsPage({ session, onBack, onAccount }) {
                 <article className="admin-application" key={property.id}>
                   <div className="admin-application-title"><div><h3>{property.name}</h3><span>{[property.city, property.province].filter(Boolean).join(', ')} · {property.property_type}</span></div><span className="status-chip">Pending review</span></div>
                   {property.description && <p className="admin-application-message">{property.description}</p>}
+                  <div className="admin-application-details">
+                    <span><strong>Legal / business name:</strong> {property.legal_business_name || 'Not supplied'}</span>
+                    <span><strong>Host type:</strong> {String(property.host_type||'not supplied').replaceAll('_',' ')}</span>
+                    <span><strong>Contact:</strong> {[property.email,property.phone].filter(Boolean).join(' · ') || 'Not supplied'}</span>
+                    <span><strong>Full property address (admin only):</strong> {[property.address_line_1,property.address_line_2,property.suburb,property.city,property.province,property.postal_code].filter(Boolean).join(', ') || 'Not supplied'}</span>
+                    <span><strong>Coordinates:</strong> {property.latitude!=null&&property.longitude!=null?`${property.latitude}, ${property.longitude}`:'Not supplied'}</span>
+                    <span><strong>Operating status:</strong> {String(property.operating_status||'not supplied').replaceAll('_',' ')}</span>
+                    <span><strong>Check-in / check-out:</strong> {property.check_in_time?.slice(0,5)||'—'} / {property.check_out_time?.slice(0,5)||'—'}</span>
+                    <span><strong>Guest policies:</strong> Smoking {property.smoking_policy||'not confirmed'} · Pets {property.pets_policy||'not confirmed'} · Children {property.children_policy||'not confirmed'}</span>
+                    <span><strong>Host terms / privacy accepted:</strong> {property.host_terms_accepted_at?'Yes':'No'} / {property.host_privacy_accepted_at?'Yes':'No'}</span>
+                  </div>
                   <div className="admin-listing-review-details">
                     <div><strong>Rooms</strong>{propertyRooms.filter(r=>r.property_id===property.id).map(r=><p key={r.id}>{r.name} · {r.room_kind} · {r.room_area_m2||'—'} m² · {r.bathroom_type||'bathroom not declared'}</p>)}</div>
                     <div><strong>Buildings and physical units</strong>
