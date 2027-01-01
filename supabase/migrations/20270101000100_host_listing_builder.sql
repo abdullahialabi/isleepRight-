@@ -239,6 +239,10 @@ alter table public.property_nearby_places enable row level security;
 alter table public.property_authority_documents enable row level security;
 
 create policy "amenity catalogue is readable" on public.amenity_catalog for select to anon,authenticated using (is_active);
+drop policy if exists properties_insert_for_org on public.properties;
+create policy "properties_insert_for_org_owner" on public.properties for insert to authenticated with check (
+ private.is_verified_user() and private.is_org_member(organization_id,'owner'));
+
 create policy "property members read" on public.property_members for select to authenticated using (
  user_id=(select auth.uid()) or exists(select 1 from public.properties p where p.id=property_id and private.is_org_member(p.organization_id,'owner')) or private.has_admin_aal2());
 create policy "property members manage" on public.property_members for all to authenticated using (
@@ -308,6 +312,9 @@ begin
  if p_role not in ('manager','staff') then raise exception 'Role must be manager or staff'; end if;
  select id into target_user from auth.users where lower(email)=lower(trim(p_email));
  if target_user is null then raise exception 'This email does not have an iSleepRight account yet. Ask the person to register first.'; end if;
+ insert into public.organization_memberships(organization_id,user_id,role,status,invited_by)
+ values(org_id,target_user,'manager','active',(select auth.uid()))
+ on conflict(organization_id,user_id) do update set role='manager',status='active',invited_by=excluded.invited_by,updated_at=now();
  insert into public.property_members(property_id,user_id,role,permissions,status,assigned_by)
  values(p_property_id,target_user,p_role,coalesce(p_permissions,'{}'::jsonb),'active',(select auth.uid()))
  on conflict(property_id,user_id) do update set role=excluded.role,permissions=excluded.permissions,status='active',assigned_by=excluded.assigned_by,updated_at=now()
