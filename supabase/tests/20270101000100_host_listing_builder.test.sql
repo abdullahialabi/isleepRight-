@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(14);
+select plan(18);
 
 select has_table('public','property_buildings','property buildings table exists');
 select has_table('public','room_units','physical room units are modelled separately');
@@ -22,6 +22,10 @@ select ok(not has_column_privilege('anon','public.properties','address_line_1','
 select ok(not has_column_privilege('anon','public.properties','latitude','SELECT'),'anonymous clients cannot query exact property coordinates');
 select ok(not has_column_privilege('anon','public.properties','email','SELECT'),'anonymous clients cannot query host email');
 select ok(has_table_privilege('anon','public.public_property_locations','SELECT'),'anonymous guests can use the controlled public location projection');
+select ok(not has_column_privilege('authenticated','public.properties','address_line_1','SELECT'),'authenticated guests cannot query raw street address');
+select ok(not has_column_privilege('authenticated','public.properties','email','SELECT'),'authenticated guests cannot query host email');
+select has_function('public','get_partner_properties',array[]::text[],'scoped partner property details RPC exists');
+select ok(has_function_privilege('authenticated','public.get_partner_properties()','EXECUTE'),'authenticated partners can call the scoped property RPC');
 
 select * from finish();
 rollback;
