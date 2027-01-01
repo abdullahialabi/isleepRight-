@@ -958,3 +958,5 @@ comment on table public.property_safety_declarations is 'Host-declared safety in
 -- CI validates this migration with the minimal local Supabase stack.
 
 -- Final migration validation after privilege and audit-trigger ordering fixes.
+
+-- Database tests use one active CI run per branch to avoid Docker resource contention.
