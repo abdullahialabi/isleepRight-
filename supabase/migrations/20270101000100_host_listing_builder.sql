@@ -860,3 +860,5 @@ comment on table public.property_media is 'Guest-facing listing media metadata. 
 comment on table public.property_safety_declarations is 'Host-declared safety information, not a certification or inspection result.';
 
 -- CI validates this migration with the minimal local Supabase stack.
+
+-- Final migration validation after privilege and audit-trigger ordering fixes.
