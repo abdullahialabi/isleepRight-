@@ -271,18 +271,47 @@ revoke select (address_line_1,address_line_2,latitude,longitude,postal_code,emai
 on public.properties from authenticated;
 
 -- Controlled public projection: exact address and coordinates are returned only when the host opts to show them.
-create or replace view public.public_property_locations with (security_barrier=true) as
-select p.id as property_id,p.city,p.province,
-  case when p.hide_exact_address then null else p.suburb end as suburb,
-  case when p.hide_exact_address then null else p.address_line_1 end as address_line_1,
-  case when p.hide_exact_address then null else p.address_line_2 end as address_line_2,
-  case when p.hide_exact_address then null else p.postal_code end as postal_code,
-  case when p.hide_exact_address then null else p.latitude end as latitude,
-  case when p.hide_exact_address then null else p.longitude end as longitude,
-  p.hide_exact_address
-from public.properties p
-where p.status='active' and p.is_published;
-grant select on public.public_property_locations to anon,authenticated;
+-- Use a private SECURITY DEFINER projection rather than a view: ordinary views bypass RLS by default.
+drop view if exists public.public_property_locations;
+create or replace function private.get_public_property_location_impl(p_property_id uuid)
+returns table(
+  suburb text,city text,province text,address_line_1 text,address_line_2 text,
+  postal_code text,latitude numeric,longitude numeric,hide_exact_address boolean
+)
+language plpgsql stable security definer set search_path = ''
+as $fn$
+declare v_user_id uuid;
+begin
+  v_user_id:=(select auth.uid());
+  if p_property_id is null then raise exception 'Property is required'; end if;
+  -- Anonymous and authenticated guests receive the same public projection; no private host fields are returned.
+  return query
+  select case when p.hide_exact_address then null else p.suburb end,p.city,p.province,
+    case when p.hide_exact_address then null else p.address_line_1 end,
+    case when p.hide_exact_address then null else p.address_line_2 end,
+    case when p.hide_exact_address then null else p.postal_code end,
+    case when p.hide_exact_address then null else p.latitude end,
+    case when p.hide_exact_address then null else p.longitude end,
+    p.hide_exact_address
+  from public.properties p
+  where p.id=p_property_id and p.status='active' and p.is_published
+    and (v_user_id is null or p.is_published);
+end;
+$fn$;
+revoke all on function private.get_public_property_location_impl(uuid) from public;
+grant execute on function private.get_public_property_location_impl(uuid) to anon,authenticated;
+
+create or replace function public.get_public_property_location(p_property_id uuid)
+returns table(
+  suburb text,city text,province text,address_line_1 text,address_line_2 text,
+  postal_code text,latitude numeric,longitude numeric,hide_exact_address boolean
+)
+language sql stable security invoker set search_path = ''
+as $fn$
+ select * from private.get_public_property_location_impl(p_property_id);
+$fn$;
+revoke all on function public.get_public_property_location(uuid) from public;
+grant execute on function public.get_public_property_location(uuid) to anon,authenticated;
 
 
 alter table public.property_members enable row level security;
