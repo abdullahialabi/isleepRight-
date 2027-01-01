@@ -21,7 +21,7 @@ select ok(
 select ok(not has_column_privilege('anon','public.properties','address_line_1','SELECT'),'anonymous clients cannot query raw street address');
 select ok(not has_column_privilege('anon','public.properties','latitude','SELECT'),'anonymous clients cannot query exact property coordinates');
 select ok(not has_column_privilege('anon','public.properties','email','SELECT'),'anonymous clients cannot query host email');
-select ok(has_table_privilege('anon','public.public_property_locations','SELECT'),'anonymous guests can use the controlled public location projection');
+select ok(has_function_privilege('anon','public.get_public_property_location(uuid)','EXECUTE'),'anonymous guests can use the controlled public location projection');
 select ok(not has_column_privilege('authenticated','public.properties','address_line_1','SELECT'),'authenticated guests cannot query raw street address');
 select ok(not has_column_privilege('authenticated','public.properties','email','SELECT'),'authenticated guests cannot query host email');
 select has_function('public','get_partner_properties',array[]::text[],'scoped partner property details RPC exists');
