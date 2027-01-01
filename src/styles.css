@@ -609,3 +609,6 @@
 .live-property-policies{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:4px 14px}
 .live-property-policies p{margin:4px 0}
 @media(max-width:620px){.live-property-gallery{grid-template-columns:1fr;max-height:none}.live-property-cover{height:240px}.live-property-thumbnails{display:flex;overflow:auto;min-height:80px}.live-property-thumbnails img{flex:0 0 110px;height:80px}}
+
+.host-room-row select{max-width:135px;border:1px solid #dce6e7;border-radius:7px;background:#fff;padding:6px;font-size:.72rem}
+.host-inline-check{display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:.72rem}
