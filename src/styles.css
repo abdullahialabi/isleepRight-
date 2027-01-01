@@ -589,3 +589,8 @@
 .admin-review-media figcaption{font-size:.68rem;color:#607179;margin-top:4px}
 @media(max-width:1050px){.host-builder-layout{grid-template-columns:170px minmax(0,1fr)}.host-checklist{grid-column:1/-1;position:static}.host-step-nav{position:static}}
 @media(max-width:680px){.host-builder{padding:13px;margin-top:14px}.host-builder-heading{display:block}.host-builder-heading>.auth-secondary{margin-top:12px}.host-builder-layout{grid-template-columns:1fr}.host-step-nav{display:flex;overflow:auto;padding-bottom:5px}.host-step{white-space:nowrap;flex:0 0 auto}.host-checklist{grid-column:auto}.host-builder-progress{padding:11px}}
+
+.host-member-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #edf1f2;font-size:.76rem;color:#53676d;overflow-wrap:anywhere}
+.host-media-actions{display:flex;flex-wrap:wrap;gap:4px;padding:6px 8px 0}
+.host-media-actions button{border:1px solid #dce6e7;border-radius:6px;background:#fff;color:#34565b;padding:5px 7px;font-size:.65rem;cursor:pointer}
+.host-media-actions button:disabled{opacity:.5;cursor:not-allowed}
