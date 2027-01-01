@@ -70,7 +70,7 @@ values
 
 insert into public.properties (
   id, organization_id, name, slug, property_type, description, phone, city, province, suburb, address_line_1, latitude, longitude,
-  check_in_time, check_out_time, guest_rules, cancellation_policy, amenities_none_confirmed,
+  check_in_time, check_out_time, guest_rules, cancellation_policy, smoking_policy, pets_policy, children_policy, parking_policy, payment_methods, emergency_contact_phone, guest_support_email, amenities_none_confirmed,
   safety_none_confirmed, facilities_none_confirmed, nearby_none_confirmed, status, is_published
 )
 values (
@@ -91,6 +91,13 @@ values (
   '10:00',
   'No smoking indoors',
   'Free cancellation up to 48 hours before arrival',
+  'Non-smoking indoors',
+  'No pets',
+  'Children welcome',
+  'Free parking on site',
+  array['card','cash'],
+  '+27210000001',
+  'support@example.test',
   true,
   true,
   true,
