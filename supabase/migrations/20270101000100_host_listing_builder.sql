@@ -79,7 +79,6 @@ create table if not exists public.room_units (
   updated_at timestamptz not null default now(),
   unique(room_type_id,unit_label),
   unique(id,property_id),
-  check (split_part(storage_path,'/',1)=property_id::text),
   foreign key(room_type_id,property_id) references public.room_types(id,property_id) on delete cascade,
   foreign key(building_id,property_id) references public.property_buildings(id,property_id)
 );
