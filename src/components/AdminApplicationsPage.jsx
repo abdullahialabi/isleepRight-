@@ -100,6 +100,7 @@ export default function AdminApplicationsPage({ session, onBack, onAccount }) {
 
   const reviewProperty = async (property, decision) => {
     if (!client) return;
+    if (!propertyNoteById[property.id]?.trim()) { setError('Enter a verification decision note before approving or requesting changes.'); return; }
     setPropertyBusyId(property.id);
     setError('');
     setMessage('');
@@ -197,10 +198,10 @@ export default function AdminApplicationsPage({ session, onBack, onAccount }) {
                   <div className="admin-application-title"><div><h3>{property.name}</h3><span>{[property.city, property.province].filter(Boolean).join(', ')} · {property.property_type}</span></div><span className="status-chip">Pending review</span></div>
                   {property.description && <p className="admin-application-message">{property.description}</p>}
                   <button className="auth-secondary" onClick={() => setSelectedReviewPropertyId(property.id)}>Inspect complete listing, documents and photographs</button>
-                  <label className="auth-input"><span>VERIFICATION NOTE (OPTIONAL)</span><textarea className="partner-notes" rows={2} maxLength={2000} value={propertyNoteById[property.id] || ''} onChange={e => setPropertyNoteById(current => ({ ...current, [property.id]: e.target.value }))} placeholder="Record verification findings or required changes…"/></label>
+                  <label className="auth-input"><span>VERIFICATION DECISION NOTE (REQUIRED)</span><textarea className="partner-notes" rows={2} maxLength={2000} value={propertyNoteById[property.id] || ''} onChange={e => setPropertyNoteById(current => ({ ...current, [property.id]: e.target.value }))} placeholder="Record verification findings or required changes…"/></label>
                   <div className="admin-application-actions">
-                    <button className="admin-reject-btn" onClick={() => reviewProperty(property, 'rejected')} disabled={propertyBusyId === property.id}><XCircle size={15}/> Request changes</button>
-                    <button className="primary-btn" onClick={() => reviewProperty(property, 'approved')} disabled={propertyBusyId === property.id}>{propertyBusyId === property.id ? 'Saving…' : 'Approve listing'} <CheckCircle2 size={15}/></button>
+                    <button className="admin-reject-btn" onClick={() => reviewProperty(property, 'rejected')} disabled={propertyBusyId === property.id || !propertyNoteById[property.id]?.trim()}><XCircle size={15}/> Request changes</button>
+                    <button className="primary-btn" onClick={() => reviewProperty(property, 'approved')} disabled={propertyBusyId === property.id || !propertyNoteById[property.id]?.trim() || selectedReviewPropertyId !== property.id}>{propertyBusyId === property.id ? 'Saving…' : 'Approve listing'} <CheckCircle2 size={15}/></button>
                   </div>
                 </article>
               ))}
