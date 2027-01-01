@@ -45,7 +45,7 @@ begin
       check ((room_kind='private' and pricing_unit='room') or (room_kind='dormitory' and pricing_unit='bed'));
   end if;
 end;
-$constraint$;
+$constraint$;\n\ndo $constraint$\nbegin\n  if not exists (select 1 from pg_constraint where conname='room_types_dorm_bed_capacity') then\n    alter table public.room_types add constraint room_types_dorm_bed_capacity\n      check (room_kind<>'dormitory' or (max_adults=1 and max_children=0));\n  end if;\nend;\n$constraint$;
 
 create table if not exists public.host_terms_acceptances (
   id uuid primary key default gen_random_uuid(),
