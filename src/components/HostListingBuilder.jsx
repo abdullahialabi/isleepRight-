@@ -3,7 +3,7 @@ import { AlertCircle, CheckCircle2, ClipboardCheck, Eye, FileText, Image, MapPin
 import { getSupabaseClient } from '../lib/supabase.js';
 
 const initialProfile = {
-  legal_business_name: '', host_type: 'business', suburb: '', directions: '', landmark: '',
+  legal_business_name: '', operating_status:'operating', host_type: 'business', suburb: '', directions: '', landmark: '',
   short_summary: '', check_in_time: '', check_out_time: '', reception_hours: '', quiet_hours: '',
   age_restrictions: '', smoking_policy: 'not_confirmed', pets_policy: 'not_confirmed',
   children_policy: 'not_confirmed', parking_details: '', emergency_contact_name: '',
@@ -66,7 +66,7 @@ export default function HostListingBuilder({ property, onSubmitForReview, busy =
     setLoading(true); setError('');
     try {
       const [p, b, r, u, bed, c, ra, pa, f, s, m, d, n, mem, check] = await Promise.all([
-        run(client.from('properties').select('legal_business_name,host_type,suburb,directions,landmark,short_summary,languages_spoken,check_in_time,check_out_time,reception_hours,quiet_hours,age_restrictions,smoking_policy,pets_policy,children_policy,parking_details,emergency_contact_name,emergency_contact_phone,hide_exact_address,facilities_confirmed_none,nearby_places_confirmed_none,safety_information_confirmed').eq('id',property.id).single()),
+        run(client.from('properties').select('legal_business_name,operating_status,host_type,suburb,directions,landmark,short_summary,languages_spoken,check_in_time,check_out_time,reception_hours,quiet_hours,age_restrictions,smoking_policy,pets_policy,children_policy,parking_details,emergency_contact_name,emergency_contact_phone,hide_exact_address,facilities_confirmed_none,nearby_places_confirmed_none,safety_information_confirmed').eq('id',property.id).single()),
         run(client.from('property_buildings').select('*').eq('property_id',property.id).order('created_at')),
         run(client.from('room_types').select('*').eq('property_id',property.id).order('created_at')),
         run(client.from('room_units').select('*').eq('property_id',property.id).order('created_at')),
