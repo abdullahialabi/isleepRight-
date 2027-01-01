@@ -538,7 +538,49 @@ export default function HostListingBuilder({ property: initialProperty, canManag
         <button className="primary-btn" onClick={submit} disabled={!editable||busy||completion!==checklist.length}><Send size={15}/> Submit for verification</button>
       </div>}
 
-      {preview && <div className="host-preview-overlay"><section className="host-preview-panel"><button className="auth-secondary" onClick={()=>setPreview(false)}>Close preview</button><div className="eyebrow">GUEST LISTING PREVIEW</div><h2>{property.name}</h2><p>{[property.suburb,property.city,property.province,property.country_code].filter(Boolean).join(', ')}</p>{property.latitude!=null&&property.longitude!=null&&<p><a href={'https://www.google.com/maps/search/?api=1&query='+property.latitude+','+property.longitude} target="_blank" rel="noreferrer">View property map pin</a></p>}<p>{property.description}</p>{media.filter(item=>!item.room_type_id).map(item=>signedMedia[item.id]&&<img className="host-preview-image" key={item.id} src={signedMedia[item.id]} alt={item.alt_text}/>)}<h3>Rooms</h3>{rooms.map(room=><article key={room.id}><strong>{room.name}</strong><p>{room.room_kind} · {room.room_area} {room.area_unit} · {room.room_length} × {room.room_width} {room.dimension_unit} · {room.bathroom_type} bathroom · {room.max_adults} adults</p><p>{roomAmenities.filter(item=>item.room_type_id===room.id).map(item=>catalog.find(a=>a.id===item.amenity_id)?.name).filter(Boolean).join(', ')}</p>{media.filter(item=>item.room_type_id===room.id).map(item=>signedMedia[item.id]&&<img className="host-preview-image" key={item.id} src={signedMedia[item.id]} alt={item.alt_text}/>)}</article>)}<h3>Facilities</h3>{facilities.map(item=><p key={item.id}>{item.name}: {item.description} {item.rules}</p>)}<h3>What's nearby</h3>{nearby.map(item=><p key={item.id}>{item.name} · {item.distance_value} {item.distance_unit} (host supplied) {item.latitude!=null&&item.longitude!=null&&<a href={'https://www.google.com/maps/search/?api=1&query='+item.latitude+','+item.longitude} target="_blank" rel="noreferrer"> · Map</a>}</p>)}<p className="muted">Preview only. The listing is not public until verified and approved.</p><p className="muted">Click Confirm preview and accuracy below only after checking all details.</p><button className="primary-btn" onClick={confirmPreview} disabled={!editable||busy}>Confirm preview and accuracy</button></section></div>}
+      {preview && <div className="host-preview-overlay"><section className="host-preview-panel">
+        <button className="auth-secondary" onClick={()=>setPreview(false)}>Close preview</button>
+        <div className="eyebrow">GUEST LISTING PREVIEW</div>
+        <h2>{property.name}</h2>
+        {property.short_summary&&<p><strong>{property.short_summary}</strong></p>}
+        <p>{[property.suburb,property.city,property.province,property.country_code].filter(Boolean).join(', ')}</p>
+        {!property.hide_exact_address_until_booking&&property.latitude!=null&&property.longitude!=null&&<p><a href={'https://www.google.com/maps/search/?api=1&query='+property.latitude+','+property.longitude} target="_blank" rel="noreferrer">View property map pin</a></p>}
+        {property.hide_exact_address_until_booking&&<p className="muted">The exact street address and map pin are shared after booking.</p>}
+        {property.landmark&&<p>Directions / landmark: {property.landmark}</p>}
+        <p>{property.description}</p>
+        <p>Check-in {property.check_in_time} · Check-out {property.check_out_time} · {property.operating_status?.replaceAll('_',' ')}</p>
+        {property.target_guest_types?.length>0&&<p>Suitable for: {property.target_guest_types.join(', ')}</p>}
+        {property.languages_spoken?.length>0&&<p>Languages: {property.languages_spoken.join(', ')}</p>}
+        {media.filter(item=>!item.room_type_id).map(item=>signedMedia[item.id]&&<img className="host-preview-image" key={item.id} src={signedMedia[item.id]} alt={item.alt_text}/>)}
+        <h3>Property amenities</h3>{propertyAmenities.map(item=><p key={item.id}>{catalog.find(a=>a.id===item.amenity_id)?.name||'Amenity'} · {item.availability_status}{item.quantity?' · Qty '+item.quantity:''}</p>)}
+        <h3>Rooms and beds</h3>
+        {rooms.map(room=><article key={room.id}>
+          <strong>{room.name}</strong>
+          <p>{room.room_kind==='dormitory'?'Shared dormitory':'Private room'} · {room.pricing_unit==='bed'?'Priced per bed':'Priced per room'} · {room.room_area} {room.area_unit} · {room.room_length} × {room.room_width} {room.dimension_unit}</p>
+          <p>{room.max_adults} adults · {room.max_children} children · {room.bathroom_type} bathroom · {room.bathroom_count} bathroom(s)</p>
+          {room.gender_policy!=='not_applicable'&&<p>Dormitory policy: {room.gender_policy.replaceAll('_',' ')}</p>}
+          {room.locker_security_notes&&<p>Locker/security arrangements: {room.locker_security_notes}</p>}
+          <p>Beds: {units.filter(unit=>unit.room_type_id===room.id).flatMap(unit=>beds.filter(bed=>bed.room_unit_id===unit.id)).map(bed=>bed.bed_type.replaceAll('_',' ')+(bed.bunk_position!=='not_bunk'?' ('+bed.bunk_frame_label+' '+bed.bunk_position+')':'')+(bed.bed_length_cm&&bed.bed_width_cm?' '+bed.bed_length_cm+'×'+bed.bed_width_cm+' cm':'' )).join(', ')}</p>
+          <p>{roomAmenities.filter(item=>item.room_type_id===room.id).map(item=>(catalog.find(a=>a.id===item.amenity_id)?.name||'Amenity')+' · '+item.availability_status).join(', ')}</p>
+          {room.accessibility_notes&&<p>Accessibility: {room.accessibility_notes}</p>}
+          {media.filter(item=>item.room_type_id===room.id).map(item=>signedMedia[item.id]&&<img className="host-preview-image" key={item.id} src={signedMedia[item.id]} alt={item.alt_text}/>)}
+        </article>)}
+        <h3>Facilities</h3>{facilities.map(item=><p key={item.id}>{item.name}: {item.description} {item.rules} {item.opening_hours?' · '+item.opening_hours:''}</p>)}
+        <h3>Safety and emergency information</h3><p className="muted">Host declarations are factual disclosures, not independent safety or compliance certification.</p>
+        {safety.map(item=><p key={item.id}>{item.equipment_type.replaceAll('_',' ')} · {item.availability_status} · Qty {item.quantity??'—'} · {item.location_area} · {item.location_notes}</p>)}
+        <h3>Guest policies</h3>
+        <p>Smoking: {property.smoking_policy} · Pets: {property.pets_policy} · Children: {property.children_policy} · Parking: {property.parking_policy}</p>
+        {property.minimum_guest_age!=null&&<p>Minimum guest age: {property.minimum_guest_age}</p>}
+        {property.reception_hours&&<p>Reception hours: {property.reception_hours}</p>}
+        {property.quiet_hours&&<p>Quiet hours: {property.quiet_hours}</p>}
+        <p>{property.guest_rules}</p><p>Cancellation: {property.cancellation_policy}</p>
+        <h3>What's nearby</h3>
+        {nearby.map(item=><p key={item.id}>{item.name} · {item.category} · {item.distance_value} {item.distance_unit} (host supplied; estimates may vary) {item.latitude!=null&&item.longitude!=null&&<a href={'https://www.google.com/maps/search/?api=1&query='+item.latitude+','+item.longitude} target="_blank" rel="noreferrer"> · Map</a>}</p>)}
+        <p className="muted">Nearby places are host-supplied and do not imply an Isleepright partnership.</p>
+        <p className="muted">Preview only. The listing is not searchable or bookable until verified and approved.</p>
+        <p className="muted">Click Confirm preview and accuracy only after checking all details.</p>
+        <button className="primary-btn" onClick={confirmPreview} disabled={!editable||busy}>Confirm preview and accuracy</button>
+      </section></div>}
       <div className="host-builder-footer"><span><ShieldCheck size={15}/> Draft changes are private until approval.</span><span>{completion}/{checklist.length} complete</span></div>
     </section>
   );
