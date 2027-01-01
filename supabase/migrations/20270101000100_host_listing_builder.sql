@@ -272,17 +272,25 @@ create policy "property facilities manage" on public.property_facilities for all
 create policy "property safety read" on public.property_safety_declarations for select to anon,authenticated using (
  exists(select 1 from public.properties p where p.id=property_id and p.status='active' and p.is_published)
  or private.can_manage_property(property_id) or private.has_admin_aal2());
-create policy "property safety manage" on public.property_safety_declarations for all to authenticated using (private.can_manage_property_settings(property_id) and private.is_verified_user()) with check (private.can_manage_property_settings(property_id) and private.is_verified_user());
+create policy "property safety insert" on public.property_safety_declarations for insert to authenticated with check (private.can_manage_property_settings(property_id) and private.is_verified_user() and declared_by=(select auth.uid()));
+create policy "property safety read" on public.property_safety_declarations for select to anon,authenticated using (
+ exists(select 1 from public.properties p where p.id=property_id and p.status='active' and p.is_published)
+ or private.can_manage_property(property_id) or private.has_admin_aal2());
 create policy "property media read" on public.property_media for select to anon,authenticated using (
  (moderation_status='approved' and exists(select 1 from public.properties p where p.id=property_id and p.status='active' and p.is_published))
  or private.can_manage_property(property_id) or private.has_admin_aal2());
-create policy "property media manage" on public.property_media for all to authenticated using (private.can_manage_property_settings(property_id) and private.is_verified_user()) with check (private.can_manage_property_settings(property_id) and private.is_verified_user());
+create policy "property media insert" on public.property_media for insert to authenticated with check (private.can_manage_property_settings(property_id) and private.is_verified_user() and uploaded_by=(select auth.uid()) and moderation_status='pending');
+create policy "property media update own pending" on public.property_media for update to authenticated using (private.can_manage_property_settings(property_id) and uploaded_by=(select auth.uid()) and moderation_status='pending') with check (private.can_manage_property_settings(property_id) and uploaded_by=(select auth.uid()) and moderation_status='pending');
+create policy "property media delete own pending" on public.property_media for delete to authenticated using (private.can_manage_property_settings(property_id) and uploaded_by=(select auth.uid()) and moderation_status='pending');
 create policy "nearby places read" on public.property_nearby_places for select to anon,authenticated using (
  exists(select 1 from public.properties p where p.id=property_id and p.status='active' and p.is_published)
  or private.can_manage_property(property_id) or private.has_admin_aal2());
 create policy "nearby places manage" on public.property_nearby_places for all to authenticated using (private.can_manage_property_settings(property_id) and private.is_verified_user()) with check (private.can_manage_property_settings(property_id) and private.is_verified_user());
-create policy "authority documents read" on public.property_authority_documents for select to authenticated using (private.can_manage_property_settings(property_id) or private.has_admin_aal2());
-create policy "authority documents manage" on public.property_authority_documents for all to authenticated using (private.can_manage_property_settings(property_id) and private.is_verified_user()) with check (private.can_manage_property_settings(property_id) and private.is_verified_user());
+create policy "authority documents read" on public.property_authority_documents for select to authenticated using (
+ exists(select 1 from public.properties p where p.id=property_id and private.is_org_member(p.organization_id,'owner')) or private.has_admin_aal2());
+create policy "authority documents insert" on public.property_authority_documents for insert to authenticated with check (
+ exists(select 1 from public.properties p where p.id=property_id and private.is_org_member(p.organization_id,'owner')) and private.is_verified_user() and uploaded_by=(select auth.uid()) and status='submitted');
+
 
 create or replace function private.can_manage_property(target_property uuid)
 returns boolean language sql stable security definer set search_path = ''
@@ -314,7 +322,7 @@ begin
  if target_user is null then raise exception 'This email does not have an iSleepRight account yet. Ask the person to register first.'; end if;
  insert into public.organization_memberships(organization_id,user_id,role,status,invited_by)
  values(org_id,target_user,p_role::public.membership_role,'active',(select auth.uid()))
- on conflict(organization_id,user_id) do update set role='manager',status='active',invited_by=excluded.invited_by,updated_at=now();
+ on conflict(organization_id,user_id) do update set role=excluded.role,status='active',invited_by=excluded.invited_by,updated_at=now();
  insert into public.property_members(property_id,user_id,role,permissions,status,assigned_by)
  values(p_property_id,target_user,p_role,coalesce(p_permissions,'{}'::jsonb),'active',(select auth.uid()))
  on conflict(property_id,user_id) do update set role=excluded.role,permissions=excluded.permissions,status='active',assigned_by=excluded.assigned_by,updated_at=now()
@@ -459,15 +467,11 @@ grant execute on function public.review_property_listing(uuid,text,text) to auth
 create policy "property evidence upload by assigned owner" on storage.objects for insert to authenticated
 with check (bucket_id='property-evidence' and exists (
  select 1 from public.properties p where p.id::text=(storage.foldername(name))[1]
- and private.can_manage_property_settings(p.id) and private.is_verified_user()));
+ and private.is_org_member(p.organization_id,'owner') and private.is_verified_user()));
 create policy "property evidence read by assigned owner or reviewer" on storage.objects for select to authenticated
 using (bucket_id='property-evidence' and exists (
  select 1 from public.properties p where p.id::text=(storage.foldername(name))[1]
- and (private.can_manage_property_settings(p.id) or private.has_admin_aal2())));
-create policy "property evidence delete by assigned owner" on storage.objects for delete to authenticated
-using (bucket_id='property-evidence' and exists (
- select 1 from public.properties p where p.id::text=(storage.foldername(name))[1]
- and private.can_manage_property_settings(p.id) and private.is_verified_user()));
+ and (private.is_org_member(p.organization_id,'owner') or private.has_admin_aal2())));
 create policy "property media signed read" on storage.objects for select to anon,authenticated
 using (
  (bucket_id='property-media' and exists (
