@@ -6,7 +6,8 @@ select plan(9);
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
  ('40000000-0000-4000-8000-000000000001','authenticated','authenticated','owner-scope@example.test','',now(),'{"provider":"email","providers":["email"]}'::jsonb,'{}'::jsonb,now(),now()),
- ('40000000-0000-4000-8000-000000000002','authenticated','authenticated','manager-scope@example.test','',now(),'{"provider":"email","providers":["email"]}'::jsonb,'{}'::jsonb,now(),now());
+ ('40000000-0000-4000-8000-000000000002','authenticated','authenticated','manager-scope@example.test','',now(),'{"provider":"email","providers":["email"]}'::jsonb,'{}'::jsonb,now(),now()),
+ ('40000000-0000-4000-8000-000000000003','authenticated','authenticated','inventory-scope@example.test','',now(),'{"provider":"email","providers":["email"]}'::jsonb,'{}'::jsonb,now(),now());
 
 insert into public.organizations(id,legal_name,display_name,status)
 values('40000000-0000-4000-8000-000000000010','Scope Test Org','Scope Test Org','active');
