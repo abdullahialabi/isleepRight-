@@ -399,9 +399,9 @@ export default function HostListingBuilder({ property: initialProperty, canManag
           {field('ROOM TYPE NAME',roomForm.name,v=>setRoomForm(s=>({...s,name:v})),{required:true})}
           {area('ROOM DESCRIPTION',roomForm.description,v=>setRoomForm(s=>({...s,description:v})),2)}
           <div className="partner-form-grid">
-            {select('ROOM TYPE',roomForm.room_kind,v=>setRoomForm(s=>({...s,room_kind:v,pricing_unit:v==='dormitory'?'bed':'room'})),[{value:'private',label:'Private room · priced per room'},{value:'dormitory',label:'Shared dormitory · priced per bed'}])}
-            {field('MAX ADULTS',roomForm.max_adults,v=>setRoomForm(s=>({...s,max_adults:v})),{type:'number',min:1,max:20,required:true})}
-            {field('MAX CHILDREN',roomForm.max_children,v=>setRoomForm(s=>({...s,max_children:v})),{type:'number',min:0,max:20})}
+            {select('ROOM TYPE',roomForm.room_kind,v=>setRoomForm(s=>({...s,room_kind:v,pricing_unit:v==='dormitory'?'bed':'room',max_adults:v==='dormitory'?1:2,max_children:0})),[{value:'private',label:'Private room · priced per room'},{value:'dormitory',label:'Shared dormitory · priced per bed'}])}
+            {field('MAX ADULTS',roomForm.max_adults,v=>setRoomForm(s=>({...s,max_adults:v})),{type:'number',min:1,max:20,required:true,disabled:roomForm.room_kind==='dormitory'})}
+            {field('MAX CHILDREN',roomForm.max_children,v=>setRoomForm(s=>({...s,max_children:v})),{type:'number',min:0,max:20,disabled:roomForm.room_kind==='dormitory'})}
             {field('ROOM AREA',roomForm.room_area,v=>setRoomForm(s=>({...s,room_area:v})),{type:'number',min:0.1,step:'0.01',required:true})}
             {select('AREA UNIT',roomForm.area_unit,v=>setRoomForm(s=>({...s,area_unit:v})),['sqm','sqft'])}
             {field('ROOM LENGTH',roomForm.room_length,v=>setRoomForm(s=>({...s,room_length:v})),{type:'number',min:0.1,step:'0.01',required:true})}
