@@ -313,7 +313,9 @@ as $fn$
  or private.has_admin_aal2();
 $fn$;
 
-create or replace function public.assign_property_manager(p_property_id uuid,p_email text,p_role text default 'manager',p_permissions jsonb default '{"listing_manage":true,"inventory_manage":true,"reservations_manage":true,"guest_contact":true}'::jsonb)
+grant usage on schema private to authenticated;
+
+create or replace function private.assign_property_manager_impl(p_property_id uuid,p_email text,p_role text default 'manager',p_permissions jsonb default '{"listing_manage":true,"inventory_manage":true,"reservations_manage":true,"guest_contact":true}'::jsonb)
 returns uuid language plpgsql security definer set search_path = ''
 as $fn$
 declare target_user uuid; org_id uuid; member_id uuid;
@@ -337,6 +339,14 @@ begin
  values((select auth.uid()),'property_member_assigned','property_member',member_id::text,jsonb_build_object('property_id',p_property_id,'user_id',target_user,'role',p_role));
  return member_id;
 end;
+$fn$;
+revoke all on function private.assign_property_manager_impl(uuid,text,text,jsonb) from public,anon;
+grant execute on function private.assign_property_manager_impl(uuid,text,text,jsonb) to authenticated;
+
+create or replace function public.assign_property_manager(p_property_id uuid,p_email text,p_role text default 'manager',p_permissions jsonb default '{"listing_manage":true,"inventory_manage":true,"reservations_manage":true,"guest_contact":true}'::jsonb)
+returns uuid language sql security invoker set search_path = ''
+as $fn$
+ select private.assign_property_manager_impl(p_property_id,p_email,p_role,p_permissions);
 $fn$;
 revoke all on function public.assign_property_manager(uuid,text,text,jsonb) from public,anon;
 grant execute on function public.assign_property_manager(uuid,text,text,jsonb) to authenticated;
@@ -380,7 +390,7 @@ end;
 $fn$;
 
 create or replace function public.get_property_completion_checklist(p_property_id uuid)
-returns jsonb language plpgsql stable security definer set search_path = ''
+returns jsonb language plpgsql stable security invoker set search_path = ''
 as $fn$
 begin
   if (select auth.uid()) is null then raise exception 'Authentication required'; end if;
