@@ -227,7 +227,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
       ? {room_type_id:form.room_type_id,amenity_id:form.amenity_id,availability_status:form.availability_status,notes:form.notes || null}
       : {property_id:property.id,amenity_id:form.amenity_id,availability_status:form.availability_status,notes:form.notes || null};
     const {error:e}=await client.from(table).upsert(payload,{onConflict:isRoom?'room_type_id,amenity_id':'property_id,amenity_id'});
-    if(!e && !property.amenities_none_confirmed) await client.from('properties').update({amenities_none_confirmed:false}).eq('id',property.id);
+    if(!e) await client.from('properties').update({amenities_none_confirmed:false}).eq('id',property.id);
     setBusy(false); if(e) setError(e.message); else {setMessage('Amenity saved.');await load();}
   };
 
