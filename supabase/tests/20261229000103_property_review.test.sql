@@ -69,7 +69,9 @@ values
   ('30000000-0000-4000-8000-000000000010', '30000000-0000-4000-8000-000000000003', 'staff', 'active');
 
 insert into public.properties (
-  id, organization_id, name, slug, property_type, city, status, is_published
+  id, organization_id, name, slug, property_type, city, province, suburb, address_line_1, latitude, longitude,
+  check_in_time, check_out_time, guest_rules, cancellation_policy, amenities_none_confirmed,
+  safety_none_confirmed, facilities_none_confirmed, nearby_none_confirmed, status, is_published
 )
 values (
   '30000000-0000-4000-8000-000000000020',
@@ -78,18 +80,55 @@ values (
   'review-test-house',
   'guesthouse',
   'Cape Town',
+  'Western Cape',
+  'Sea Point',
+  '1 Ocean Road',
+  -33.9200,
+  18.3800,
+  '14:00',
+  '10:00',
+  'No smoking indoors',
+  'Free cancellation up to 48 hours before arrival',
+  true,
+  true,
+  true,
+  true,
   'draft',
   false
 );
 
-insert into public.room_types (id, property_id, name, max_adults, max_children)
+insert into public.room_types (id, property_id, name, max_adults, max_children, room_area, room_length, room_width, dimension_unit, bathroom_type, bathroom_count)
 values (
   '30000000-0000-4000-8000-000000000030',
   '30000000-0000-4000-8000-000000000020',
   'Double room',
   2,
-  0
+  0,
+  20,
+  5,
+  4,
+  'm',
+  'ensuite',
+  1
 );
+
+insert into public.room_units (id,property_id,room_type_id,unit_label)
+values ('30000000-0000-4000-8000-000000000031','30000000-0000-4000-8000-000000000020','30000000-0000-4000-8000-000000000030','101');
+insert into public.room_beds (room_unit_id,bed_type,bunk_position)
+values ('30000000-0000-4000-8000-000000000031','double','not_bunk');
+
+insert into public.host_terms_acceptances (property_id,user_id,terms_version,privacy_version)
+values ('30000000-0000-4000-8000-000000000020','30000000-0000-4000-8000-000000000002','2027-01-01','2027-01-01');
+
+insert into public.host_verification_documents (property_id,document_type,storage_path,original_filename,uploaded_by)
+values
+ ('30000000-0000-4000-8000-000000000020','identity_document','30000000-0000-4000-8000-000000000020/identity/id.pdf','id.pdf','30000000-0000-4000-8000-000000000002'),
+ ('30000000-0000-4000-8000-000000000020','ownership_proof','30000000-0000-4000-8000-000000000020/ownership/title.pdf','title.pdf','30000000-0000-4000-8000-000000000002');
+
+insert into public.property_media (property_id,media_category,storage_path,alt_text,is_cover,uploaded_by)
+values ('30000000-0000-4000-8000-000000000020','exterior','30000000-0000-4000-8000-000000000020/exterior/cover.jpg','Exterior of the property',true,'30000000-0000-4000-8000-000000000002');
+insert into public.property_media (property_id,room_type_id,media_category,storage_path,alt_text,uploaded_by)
+values ('30000000-0000-4000-8000-000000000020','30000000-0000-4000-8000-000000000030','room','30000000-0000-4000-8000-000000000020/room/double.jpg','Double room with queen bed','30000000-0000-4000-8000-000000000002');
 
 insert into public.rate_plans (id, property_id, room_type_id, name, currency)
 values (
@@ -174,6 +213,8 @@ select ok(
          and amount = 1300),
   'calendar RPC writes matching inventory and nightly rates'
 );
+
+select public.confirm_property_listing_preview('30000000-0000-4000-8000-000000000020');
 
 select ok(
   public.submit_property_for_review('30000000-0000-4000-8000-000000000020'),
