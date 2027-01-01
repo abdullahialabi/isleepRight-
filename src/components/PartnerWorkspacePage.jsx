@@ -81,7 +81,7 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
 
     const [{ data: orgRows, error: orgError }, { data: propertyRows, error: propertyError }] = await Promise.all([
       client.from('organizations').select('id,display_name').in('id', organizationIds),
-      client.from('properties').select('id,organization_id,name,slug,property_type,description,email,phone,website,country_code,city,province,address_line_1,address_line_2,postal_code,latitude,longitude,status,is_published,verification_note,created_at').in('organization_id', organizationIds).order('created_at', { ascending: false }),
+      client.rpc('get_partner_properties'),
     ]);
 
     if (orgError || propertyError) setError(orgError?.message || propertyError?.message || 'Workspace data could not be loaded.');
