@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, Building2, CheckCircle2, Clock3, Edit3, Plus, Send, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Building2, CheckCircle2, Clock3, Edit3, Plus, ShieldCheck } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase.js';
 import HostListingBuilder from './HostListingBuilder.jsx';
 
@@ -170,20 +170,6 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
     } finally {
       setBusy(false);
     }
-  };
-
-  const submitForReview = async (property) => {
-    if (!client) return;
-    setBusy(true);
-    setError('');
-    setMessage('');
-    const { error: submitError } = await client.rpc('submit_property_for_review', { p_property_id: property.id });
-    if (submitError) setError(submitError.message);
-    else {
-      setMessage(`${property.name} was submitted for review. It will not appear in public search until approved.`);
-      await loadWorkspace();
-    }
-    setBusy(false);
   };
 
   if (!session) {
