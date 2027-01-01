@@ -195,7 +195,7 @@ create table if not exists public.property_media (
   property_id uuid not null references public.properties(id) on delete cascade,
   room_type_id uuid references public.room_types(id) on delete cascade,
   media_category text not null
-    check (media_category in ('exterior','interior','room','bathroom','facility','safety','surroundings')),
+    check (media_category in ('exterior','interior','room','bathroom','amenity','facility','safety','surroundings')),
   storage_path text not null unique,
   caption text,
   alt_text text not null,
@@ -358,6 +358,10 @@ begin
   if exists (select 1 from public.room_amenities ra join public.room_types rt on rt.id=ra.room_type_id where rt.property_id=p_property_id and ra.availability_status='not_confirmed') then
     raise exception 'Resolve every room amenity marked not confirmed';
   end if;
+  if not p.amenities_none_confirmed and exists (
+    select 1 from public.room_types rt where rt.property_id=p_property_id and rt.is_active
+      and not exists(select 1 from public.room_amenities ra where ra.room_type_id=rt.id)
+  ) then raise exception 'Add room amenities or confirm that no room amenities apply'; end if;
 
   if not p.safety_none_confirmed and not exists (
     select 1 from public.property_safety_declarations where property_id=p_property_id
