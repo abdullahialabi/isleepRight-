@@ -63,7 +63,7 @@ create table if not exists public.room_units (
   unique(room_type_id,unit_label),
   unique(id,property_id),
   foreign key(room_type_id,property_id) references public.room_types(id,property_id) on delete cascade,
-  foreign key(building_id,property_id) references public.property_buildings(id,property_id) on delete set null
+  foreign key(building_id,property_id) references public.property_buildings(id,property_id)
 );
 create index if not exists room_units_property_idx on public.room_units(property_id,room_type_id);
 
@@ -72,7 +72,7 @@ create table if not exists public.beds (
   property_id uuid not null references public.properties(id) on delete cascade,
   room_unit_id uuid not null references public.room_units(id) on delete cascade,
   label text not null,
-  bed_type text not null check (bed_type in ('single','double','queen','king','bunk','sofa_bed',' cot','other')),
+  bed_type text not null check (bed_type in ('single','double','queen','king','bunk','sofa_bed','cot','other')),
   bunk_level text not null default 'not_applicable' check (bunk_level in ('upper','lower','not_applicable')),
   length_cm numeric(7,2) check (length_cm is null or length_cm > 0),
   width_cm numeric(7,2) check (width_cm is null or width_cm > 0),
@@ -369,12 +369,12 @@ begin
     verification_note=left(nullif(trim(coalesce(p_decision_note,'')),''),2000) where id=p_property_id;
   if p_decision='approved' then
     update public.property_media set moderation_status='approved',moderation_note=null where property_id=p_property_id and moderation_status='pending';
-    update public.property_authority_documents set status='under_review' where property_id=p_property_id and status='submitted';
+    update public.property_authority_documents set status='verified',reviewer_id=(select auth.uid()),reviewed_at=now(),review_note=left(nullif(trim(coalesce(p_decision_note,'')),''),2000) where property_id=p_property_id and status in ('submitted','under_review');
   else
     update public.property_media set moderation_status='rejected',moderation_note=left(nullif(trim(coalesce(p_decision_note,'')),''),2000)
       where property_id=p_property_id and moderation_status='pending';
-    update public.property_authority_documents set status='under_review',reviewer_id=(select auth.uid()),reviewed_at=now()
-      where property_id=p_property_id and status='submitted';
+    update public.property_authority_documents set status='rejected',reviewer_id=(select auth.uid()),reviewed_at=now(),review_note=left(nullif(trim(coalesce(p_decision_note,'')),''),2000)
+      where property_id=p_property_id and status in ('submitted','under_review');
   end if;
   insert into public.audit_events(actor_user_id,action,target_type,target_id,metadata)
   values((select auth.uid()),case when p_decision='approved' then 'property_listing_approved' else 'property_listing_rejected' end,
@@ -385,7 +385,7 @@ $fn$;
 revoke all on function public.review_property_listing(uuid,text,text) from public,anon;
 grant execute on function public.review_property_listing(uuid,text,text) to authenticated;
 
--- Storage objects are governed by RLS; bucket provisioning is performed through the Storage API.
+-- Storage objects are governed by RLS; provision both buckets as PRIVATE through the Storage API.
 create policy "property evidence upload by assigned owner" on storage.objects for insert to authenticated
 with check (bucket_id='property-evidence' and exists (
  select 1 from public.properties p where p.id::text=(storage.foldername(name))[1]
@@ -398,6 +398,13 @@ create policy "property evidence delete by assigned owner" on storage.objects fo
 using (bucket_id='property-evidence' and exists (
  select 1 from public.properties p where p.id::text=(storage.foldername(name))[1]
  and private.can_manage_property_settings(p.id) and private.is_verified_user()));
+create policy "property media signed read" on storage.objects for select to anon,authenticated
+using (bucket_id='property-media' and exists (
+ select 1 from public.property_media m join public.properties p on p.id=m.property_id
+ where m.storage_path=name and m.moderation_status='approved' and p.status='active' and p.is_published))
+or (bucket_id='property-media' and exists (
+ select 1 from public.properties p where p.id::text=(storage.foldername(name))[1]
+ and (private.can_manage_property(p.id) or private.has_admin_aal2())));
 create policy "property media upload by assigned owner" on storage.objects for insert to authenticated
 with check (bucket_id='property-media' and exists (
  select 1 from public.properties p where p.id::text=(storage.foldername(name))[1]
