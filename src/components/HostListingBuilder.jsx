@@ -51,7 +51,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
   const [roomAmenityForm, setRoomAmenityForm] = useState({ room_type_id:'', amenity_id:'', availability_status:'available', notes:'' });
   const [facilityForm, setFacilityForm] = useState({ facility_type:'pool', name:'', description:'', rules:'', availability_status:'available', opening_hours:'', location_notes:'' });
   const [safetyForm, setSafetyForm] = useState({ equipment_type:'smoke_alarm', availability_status:'available', quantity:1, location_area:'common_area', location_notes:'', notes:'' });
-  const [nearbyForm, setNearbyForm] = useState({ name:'', category:'restaurant', distance_value:'', distance_unit:'km', travel_time_minutes:'', travel_mode:'walking', address:'', description:'' });
+  const [nearbyForm, setNearbyForm] = useState({ name:'', category:'restaurant', distance_value:'', distance_unit:'km', travel_time_minutes:'', travel_mode:'walking', address:'', latitude:'', longitude:'', description:'' });
   const [mediaForm, setMediaForm] = useState({ media_category:'exterior', room_type_id:'', caption:'', alt_text:'', file:null });
   const [docForm, setDocForm] = useState({ document_type:'identity_document', file:null });
 
@@ -126,7 +126,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
       ['Host terms and privacy notice accepted',termsAccepted],
       ['Host identity and ownership / authority evidence',identity && authority],
       ['Room types, physical units, beds and dimensions',hasRoomDetails],
-      ['Room amenities and bathroom details',rooms.length>0 && rooms.every(room=>room.bathroom_type) && (roomAmenities.length>0 || property?.amenities_none_confirmed)],
+      ['Room amenities and bathroom details',rooms.length>0 && rooms.every(room=>room.bathroom_type) && (rooms.every(room=>roomAmenities.some(item=>item.room_type_id===room.id)) || property?.amenities_none_confirmed)],
       ['Safety declarations',safety.length>0 || property?.safety_none_confirmed],
       ['Property facilities and rules',facilities.length>0 || property?.facilities_none_confirmed],
       ['Property and room photographs',media.some(item=>item.is_cover && !item.room_type_id) && hasRoomPhotos],
@@ -227,23 +227,27 @@ export default function HostListingBuilder({ property: initialProperty, canManag
       ? {room_type_id:form.room_type_id,amenity_id:form.amenity_id,availability_status:form.availability_status,notes:form.notes || null}
       : {property_id:property.id,amenity_id:form.amenity_id,availability_status:form.availability_status,notes:form.notes || null};
     const {error:e}=await client.from(table).upsert(payload,{onConflict:isRoom?'room_type_id,amenity_id':'property_id,amenity_id'});
+    if(!e && !property.amenities_none_confirmed) await client.from('properties').update({amenities_none_confirmed:false}).eq('id',property.id);
     setBusy(false); if(e) setError(e.message); else {setMessage('Amenity saved.');await load();}
   };
 
   const addFacility = async (event) => {
     event.preventDefault(); setBusy(true); setError('');
     const {error:e}=await client.from('property_facilities').insert({...facilityForm,property_id:property.id});
+    if(!e) await client.from('properties').update({facilities_none_confirmed:false}).eq('id',property.id);
     setBusy(false); if(e) setError(e.message); else {setFacilityForm({facility_type:'pool',name:'',description:'',rules:'',availability_status:'available',opening_hours:'',location_notes:''});await load();}
   };
   const addSafety = async (event) => {
     event.preventDefault(); setBusy(true); setError('');
     const {error:e}=await client.from('property_safety_declarations').insert({...safetyForm,property_id:property.id,quantity:safetyForm.quantity===''?null:Number(safetyForm.quantity)});
+    if(!e) await client.from('properties').update({safety_none_confirmed:false}).eq('id',property.id);
     setBusy(false); if(e) setError(e.message); else {setSafetyForm({equipment_type:'smoke_alarm',availability_status:'available',quantity:1,location_area:'common_area',location_notes:'',notes:''});await load();}
   };
   const addNearby = async (event) => {
     event.preventDefault(); setBusy(true); setError('');
-    const {error:e}=await client.from('nearby_places').insert({...nearbyForm,property_id:property.id,distance_value:nearbyForm.distance_value?Number(nearbyForm.distance_value):null,travel_time_minutes:nearbyForm.travel_time_minutes?Number(nearbyForm.travel_time_minutes):null});
-    setBusy(false); if(e) setError(e.message); else {setNearbyForm({name:'',category:'restaurant',distance_value:'',distance_unit:'km',travel_time_minutes:'',travel_mode:'walking',address:'',description:''});await load();}
+    const {error:e}=await client.from('nearby_places').insert({...nearbyForm,property_id:property.id,distance_value:nearbyForm.distance_value?Number(nearbyForm.distance_value):null,travel_time_minutes:nearbyForm.travel_time_minutes?Number(nearbyForm.travel_time_minutes):null,latitude:nearbyForm.latitude?Number(nearbyForm.latitude):null,longitude:nearbyForm.longitude?Number(nearbyForm.longitude):null});
+    if(!e) await client.from('properties').update({nearby_none_confirmed:false}).eq('id',property.id);
+    setBusy(false); if(e) setError(e.message); else {setNearbyForm({name:'',category:'restaurant',distance_value:'',distance_unit:'km',travel_time_minutes:'',travel_mode:'walking',address:'',latitude:'',longitude:'',description:''});await load();}
   };
 
   const uploadMedia = async (event) => {
@@ -418,7 +422,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
           {units.filter(unit=>unit.room_type_id===room.id).map(unit=><div className="host-unit-row" key={unit.id}><span><Building2 size={14}/> {unit.unit_label}</span><span>{beds.filter(bed=>bed.room_unit_id===unit.id).length} sleeping places</span><button className="auth-secondary" onClick={()=>addBed(unit)} disabled={!editable||busy}>Add bed</button>{beds.filter(bed=>bed.room_unit_id===unit.id).map(bed=><small key={bed.id}>{bed.bed_type.replaceAll('_',' ')}{bed.bunk_position!=='not_bunk'?' · '+bed.bunk_position+' bunk':''}</small>)}</div>)}
         </article>)}
         {bedForm.room_unit_id && <form className="property-mini-form" onSubmit={saveBed}><h4>Add sleeping place</h4>{select('BED TYPE',bedForm.bed_type,v=>setBedForm(s=>({...s,bed_type:v})),BED_TYPES)}{bedForm.bed_type==='bunk'&&select('BUNK POSITION',bedForm.bunk_position,v=>setBedForm(s=>({...s,bunk_position:v})),[{value:'upper',label:'Upper bunk'},{value:'lower',label:'Lower bunk'}])}{field('BED LABEL (OPTIONAL)',bedForm.label,v=>setBedForm(s=>({...s,label:v})))}<button className="primary-btn" disabled={!editable||busy}>Save bed</button></form>}
-        <PropertyInventoryManager property={property} canManage={canManage} editable={editable}/>
+        <PropertyInventoryManager property={property} canManage={canManage} editable={editable} allowRoomCreation={false}/>
       </div>}
 
       {tab==='amenities' && <div className="host-builder-section">
@@ -448,7 +452,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
       {tab==='photos' && <div className="host-builder-section">
         <h3>Property and room photographs</h3><p className="muted">Use current, accurate photographs. Every image needs descriptive alt text. Images remain private until reviewed and approved.</p>
         <form className="property-mini-form" onSubmit={uploadMedia}>
-          {select('PHOTO CATEGORY',mediaForm.media_category,v=>setMediaForm(s=>({...s,media_category:v})),['exterior','interior','room','bathroom','facility','safety','surroundings'])}
+          {select('PHOTO CATEGORY',mediaForm.media_category,v=>setMediaForm(s=>({...s,media_category:v})),['exterior','interior','room','bathroom','amenity','facility','safety','surroundings'])}
           {['room','bathroom'].includes(mediaForm.media_category)&&select('ROOM TYPE',mediaForm.room_type_id,v=>setMediaForm(s=>({...s,room_type_id:v})),rooms.map(r=>({value:r.id,label:r.name})))}
           {field('CAPTION',mediaForm.caption,v=>setMediaForm(s=>({...s,caption:v})))}{field('ALT TEXT / IMAGE DESCRIPTION',mediaForm.alt_text,v=>setMediaForm(s=>({...s,alt_text:v})),{required:true})}
           <label className="auth-input"><span>IMAGE FILE (JPG, PNG OR WEBP · MAX 10 MB)</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setMediaForm(s=>({...s,file:e.target.files?.[0]||null}))} required/></label>
@@ -459,7 +463,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
 
       {tab==='nearby' && <div className="host-builder-section">
         <h3>What's nearby?</h3><p className="muted">Distances entered by hosts are labelled as host supplied. They are not platform verified.</p>
-        <form className="property-mini-form" onSubmit={addNearby}>{field('PLACE NAME',nearbyForm.name,v=>setNearbyForm(s=>({...s,name:v})),{required:true})}{select('CATEGORY',nearbyForm.category,v=>setNearbyForm(s=>({...s,category:v})),NEARBY_TYPES)}<div className="partner-form-grid">{field('DISTANCE',nearbyForm.distance_value,v=>setNearbyForm(s=>({...s,distance_value:v})),{type:'number',min:0,step:'0.01'})}{select('DISTANCE UNIT',nearbyForm.distance_unit,v=>setNearbyForm(s=>({...s,distance_unit:v})),['m','km'])}{field('TRAVEL TIME (MINUTES)',nearbyForm.travel_time_minutes,v=>setNearbyForm(s=>({...s,travel_time_minutes:v})),{type:'number',min:0})}{select('TRAVEL MODE',nearbyForm.travel_mode,v=>setNearbyForm(s=>({...s,travel_mode:v})),['walking','driving','public_transport'])}</div>{field('ADDRESS (OPTIONAL)',nearbyForm.address,v=>setNearbyForm(s=>({...s,address:v})))}{area('DESCRIPTION / WHY GUESTS MAY VISIT',nearbyForm.description,v=>setNearbyForm(s=>({...s,description:v})))}<button className="primary-btn" disabled={!editable||busy}><MapPin size={14}/> Add nearby place</button></form>
+        <form className="property-mini-form" onSubmit={addNearby}>{field('PLACE NAME',nearbyForm.name,v=>setNearbyForm(s=>({...s,name:v})),{required:true})}{select('CATEGORY',nearbyForm.category,v=>setNearbyForm(s=>({...s,category:v})),NEARBY_TYPES)}<div className="partner-form-grid">{field('DISTANCE',nearbyForm.distance_value,v=>setNearbyForm(s=>({...s,distance_value:v})),{type:'number',min:0,step:'0.01'})}{select('DISTANCE UNIT',nearbyForm.distance_unit,v=>setNearbyForm(s=>({...s,distance_unit:v})),['m','km'])}{field('TRAVEL TIME (MINUTES)',nearbyForm.travel_time_minutes,v=>setNearbyForm(s=>({...s,travel_time_minutes:v})),{type:'number',min:0})}{select('TRAVEL MODE',nearbyForm.travel_mode,v=>setNearbyForm(s=>({...s,travel_mode:v})),['walking','driving','public_transport'])}</div>{field('ADDRESS (OPTIONAL)',nearbyForm.address,v=>setNearbyForm(s=>({...s,address:v})))}<div className="partner-form-grid">{field('MAP LATITUDE (OPTIONAL)',nearbyForm.latitude,v=>setNearbyForm(s=>({...s,latitude:v})),{type:'number',step:'any'})}{field('MAP LONGITUDE (OPTIONAL)',nearbyForm.longitude,v=>setNearbyForm(s=>({...s,longitude:v})),{type:'number',step:'any'})}</div>{area('DESCRIPTION / WHY GUESTS MAY VISIT',nearbyForm.description,v=>setNearbyForm(s=>({...s,description:v})))}<button className="primary-btn" disabled={!editable||busy}><MapPin size={14}/> Add nearby place</button></form>
         {nearby.map(item=><div className="host-list-row" key={item.id}><span>{item.name} · {item.category}</span><strong>{item.distance_value?item.distance_value+' '+item.distance_unit:'Distance not supplied'}</strong><small>{item.distance_source.replaceAll('_',' ')} · {item.travel_time_minutes?item.travel_time_minutes+' min '+item.travel_mode:''} · {item.description}</small><button className="auth-secondary" onClick={()=>removeNearby(item)} disabled={!editable||busy}><Trash2 size={13}/> Remove</button></div>)}
         <label className="property-checkbox"><input type="checkbox" checked={Boolean(property.nearby_none_confirmed)} disabled={!editable} onChange={e=>updateProperty('nearby_none_confirmed',e.target.checked)}/> No nearby places to list</label><button className="auth-secondary" onClick={saveProfile} disabled={!editable||busy}><Save size={14}/> Save nearby declaration</button>
       </div>}
