@@ -344,6 +344,8 @@ create or replace function public.create_room_type_with_inventory(
   p_bathroom_type text,
   p_bathroom_count smallint,
   p_accessibility_notes text,
+  p_gender_policy text,
+  p_locker_security_notes text,
   p_unit_label text,
   p_bed_type text,
   p_capacity_override_note text,
@@ -404,7 +406,7 @@ begin
     p_max_adults,p_max_children,p_room_area,p_area_unit,p_room_length,p_room_width,p_dimension_unit,
     p_bathroom_type,p_bathroom_count,nullif(trim(coalesce(p_accessibility_notes,'')),''),
     case when p_bed_type='bunk' then 'Bunk beds' else p_bed_type end,
-    'not_applicable',null,nullif(trim(coalesce(p_capacity_override_note,'')),'')
+    p_gender_policy,nullif(trim(coalesce(p_locker_security_notes,'')),''),nullif(trim(coalesce(p_capacity_override_note,'')),'')
   ) returning id into v_room_id;
 
   insert into public.room_units(property_id,room_type_id,unit_label)
@@ -428,7 +430,7 @@ begin
 end;
 $fn$;
 
-revoke all on function public.create_room_type_with_inventory(uuid,text,text,text,text,smallint,smallint,numeric,text,numeric,numeric,text,text,smallint,text,text,text,text,numeric,numeric,boolean,integer,integer,integer) from public,anon,authenticated;
+revoke all on function public.create_room_type_with_inventory(uuid,text,text,text,text,smallint,smallint,numeric,text,numeric,numeric,text,text,smallint,text,text,text,text,text,text,numeric,numeric,boolean,integer,integer,integer) from public,anon,authenticated;
 grant execute on function public.create_room_type_with_inventory(uuid,text,text,text,text,smallint,smallint,numeric,text,numeric,numeric,text,text,smallint,text,text,text,text,numeric,numeric,boolean,integer,integer,integer) to authenticated;
 
 -- A host can only confirm a preview after the listing has been saved.
@@ -528,6 +530,7 @@ declare
   p public.properties%rowtype;
   v_room_count integer;
   v_missing_room_count integer;
+  v_bed_capacity integer;
 begin
   if (select auth.uid()) is null then raise exception 'Authentication required'; end if;
   if not private.is_verified_user() then raise exception 'A verified email address is required'; end if;
@@ -585,6 +588,21 @@ begin
   if v_missing_room_count>0 then
     raise exception 'Every active room type needs dimensions, bathroom details, a physical room unit and at least one bed';
   end if;
+
+  for p in select * from public.room_types where property_id=p_property_id and is_active loop
+    select coalesce(sum(case when b.bed_type in ('double','queen','king','sofa_bed') then 2 else 1 end),0)
+      into v_bed_capacity
+    from public.room_units ru join public.room_beds b on b.room_unit_id=ru.id
+    where ru.room_type_id=p.id and ru.unit_status='active';
+    if p.max_adults+p.max_children>v_bed_capacity then
+      if nullif(trim(coalesce(p.capacity_override_note,'')),'') is null then
+        raise exception 'Room type % allows more guests than its declared beds can accommodate. Add an override reason for reviewer approval.',p.name;
+      end if;
+      update public.room_types set capacity_override_status='pending' where id=p.id;
+    else
+      update public.room_types set capacity_override_status='not_required' where id=p.id;
+    end if;
+  end loop;
 
   if not p.amenities_none_confirmed and not exists (
     select 1 from public.property_amenities where property_id=p_property_id
@@ -702,6 +720,7 @@ begin
       select 1 from public.property_media where property_id=p_property_id and moderation_status='approved'
     ) then raise exception 'Review listing photos before approval'; end if;
 
+    update public.room_types set capacity_override_status='approved' where property_id=p_property_id and capacity_override_status='pending';
     update public.host_verification_documents set review_status='approved',reviewed_by=(select auth.uid()),
       reviewed_at=now(),reviewer_note=left(nullif(trim(coalesce(p_decision_note,'')),''),2000)
     where property_id=p_property_id and review_status='pending';
@@ -711,6 +730,7 @@ begin
       reviewed_by=(select auth.uid()),verification_note=left(nullif(trim(coalesce(p_decision_note,'')),''),2000)
     where id=p_property_id;
   else
+    update public.room_types set capacity_override_status='rejected' where property_id=p_property_id and capacity_override_status='pending';
     update public.host_verification_documents set review_status='rejected',reviewed_by=(select auth.uid()),
       reviewed_at=now(),reviewer_note=left(nullif(trim(coalesce(p_decision_note,'')),''),2000)
     where property_id=p_property_id and review_status='pending';
