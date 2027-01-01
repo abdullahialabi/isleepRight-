@@ -473,6 +473,11 @@ create policy rate_plans_update_for_partner on public.rate_plans for update to a
   private.can_manage_property_inventory(property_id) and private.is_verified_user()
   and exists(select 1 from public.properties p where p.id=rate_plans.property_id and p.status in ('draft','rejected'))
 );
+drop policy if exists inventory_read_for_partner on public.inventory_days;
+create policy inventory_read_for_partner on public.inventory_days for select to authenticated using (
+  exists(select 1 from public.room_types rt where rt.id=inventory_days.room_type_id and private.can_manage_property(rt.property_id))
+  or private.has_admin_aal2()
+);
 drop policy if exists inventory_manage_for_partner on public.inventory_days;
 create policy inventory_manage_for_partner on public.inventory_days for all to authenticated using (
   private.is_verified_user() and (exists(select 1 from public.room_types rt where rt.id=inventory_days.room_type_id and private.can_manage_property_inventory(rt.property_id)) or private.has_admin_aal2())
