@@ -3,7 +3,7 @@ import { AlertCircle, CheckCircle2, ClipboardCheck, Eye, FileText, Image, MapPin
 import { getSupabaseClient } from '../lib/supabase.js';
 
 const initialProfile = {
-  legal_business_name: '', operating_status:'operating', host_type: 'business', suburb: '', directions: '', landmark: '',
+  legal_business_name: '', operating_status:'operating', host_terms_accepted_at:null, host_privacy_accepted_at:null, host_type: 'business', suburb: '', directions: '', landmark: '',
   short_summary: '', check_in_time: '', check_out_time: '', reception_hours: '', quiet_hours: '',
   age_restrictions: '', smoking_policy: 'not_confirmed', pets_policy: 'not_confirmed',
   children_policy: 'not_confirmed', parking_details: '', emergency_contact_name: '',
@@ -66,7 +66,7 @@ export default function HostListingBuilder({ property, onSubmitForReview, busy =
     setLoading(true); setError('');
     try {
       const [p, b, r, u, bed, c, ra, pa, f, s, m, d, n, mem, check] = await Promise.all([
-        run(client.from('properties').select('legal_business_name,operating_status,host_type,suburb,directions,landmark,short_summary,languages_spoken,check_in_time,check_out_time,reception_hours,quiet_hours,age_restrictions,smoking_policy,pets_policy,children_policy,parking_details,emergency_contact_name,emergency_contact_phone,hide_exact_address,facilities_confirmed_none,nearby_places_confirmed_none,safety_information_confirmed').eq('id',property.id).single()),
+        run(client.from('properties').select('legal_business_name,operating_status,host_terms_accepted_at,host_privacy_accepted_at,host_type,suburb,directions,landmark,short_summary,languages_spoken,check_in_time,check_out_time,reception_hours,quiet_hours,age_restrictions,smoking_policy,pets_policy,children_policy,parking_details,emergency_contact_name,emergency_contact_phone,hide_exact_address,facilities_confirmed_none,nearby_places_confirmed_none,safety_information_confirmed').eq('id',property.id).single()),
         run(client.from('property_buildings').select('*').eq('property_id',property.id).order('created_at')),
         run(client.from('room_types').select('*').eq('property_id',property.id).order('created_at')),
         run(client.from('room_units').select('*').eq('property_id',property.id).order('created_at')),
@@ -160,6 +160,8 @@ export default function HostListingBuilder({ property, onSubmitForReview, busy =
     event.target.value = '';
     if (!file) return;
     if (file.size > 10 * 1024 * 1024) { setError('Files must be 10 MB or smaller.'); return; }
+    if (!evidence && !mediaForm.alt_text.trim()) { setError('Add descriptive alt text before uploading the photo.'); return; }
+    if (!evidence && ['room','bathroom'].includes(mediaForm.category) && !mediaForm.room_type_id) { setError('Select the room type this photo belongs to.'); return; }
     const allowed = evidence ? ['application/pdf','image/jpeg','image/png'] : ['image/jpeg','image/png','image/webp'];
     if (!allowed.includes(file.type)) { setError(evidence ? 'Upload a PDF, JPEG or PNG.' : 'Upload a JPEG, PNG or WebP image.'); return; }
     setSaving(true); setError(''); setMessage('');
@@ -173,7 +175,6 @@ export default function HostListingBuilder({ property, onSubmitForReview, busy =
         const { error: insertError } = await client.from('property_authority_documents').insert({property_id:property.id,document_type:documentType,storage_path:path,original_filename:file.name});
         if (insertError) throw insertError;
       } else {
-        if (!mediaForm.alt_text.trim()) throw new Error('Add descriptive alt text before uploading the photo.');
         const { error: insertError } = await client.from('property_media').insert({property_id:property.id,room_type_id:mediaForm.room_type_id || null,category:mediaForm.category,storage_path:path,caption:mediaForm.caption || null,alt_text:mediaForm.alt_text.trim(),is_cover:mediaForm.category==='property' && mediaForm.is_cover,sort_order:media.length});
         if (insertError) throw insertError;
       }
@@ -219,6 +220,10 @@ export default function HostListingBuilder({ property, onSubmitForReview, busy =
           <div className="property-mini-grid">{['smoking_policy','pets_policy','children_policy'].map(key=><label className="auth-input" key={key}><span>{key.replace('_',' ').toUpperCase()}</span><select value={profile[key]||'not_confirmed'} onChange={e=>updateProfile(key,e.target.value)}><option value="allowed">Allowed</option><option value="not_allowed">Not allowed</option><option value="restricted">Restricted / conditions apply</option><option value="not_confirmed">Not confirmed</option></select></label>)}</div>
           <label className="auth-input"><span>PARKING DETAILS</span><textarea value={profile.parking_details||''} onChange={e=>updateProfile('parking_details',e.target.value)} rows={2}/></label>
           <div className="property-mini-grid"><label className="auth-input"><span>EMERGENCY / ON-SITE CONTACT NAME</span><input value={profile.emergency_contact_name||''} onChange={e=>updateProfile('emergency_contact_name',e.target.value)}/></label><label className="auth-input"><span>EMERGENCY / ON-SITE CONTACT PHONE</span><input value={profile.emergency_contact_phone||''} onChange={e=>updateProfile('emergency_contact_phone',e.target.value)}/></label></div>
+          <div className="host-safety-note"><FileText size={16}/><span><strong>Host terms (draft for testing):</strong> You confirm that you are authorised to list this accommodation, that listing details and photographs are accurate and rights-cleared, that you will keep rates and availability current, and that you are responsible for lawful operation and guest-facing disclosures. iSleepRight verification does not certify building, fire or other legal compliance.</span></div>
+          <label className="property-checkbox"><input type="checkbox" checked={Boolean(profile.host_terms_accepted_at)} onChange={e=>updateProfile('host_terms_accepted_at',e.target.checked?new Date().toISOString():null)}/> I have read and accept the host terms shown above.</label>
+          <div className="host-safety-note"><ShieldCheck size={16}/><span><strong>Privacy notice:</strong> iSleepRight uses host contact, business, property and verification information to review and operate listings. Identity and ownership evidence is stored privately and is not displayed to guests. Access is restricted by role. A detailed retention and POPIA rights notice must be finalised before public launch.</span></div>
+          <label className="property-checkbox"><input type="checkbox" checked={Boolean(profile.host_privacy_accepted_at)} onChange={e=>updateProfile('host_privacy_accepted_at',e.target.checked?new Date().toISOString():null)}/> I acknowledge the host privacy notice.</label>
           <label className="property-checkbox"><input type="checkbox" checked={profile.hide_exact_address} onChange={e=>updateProfile('hide_exact_address',e.target.checked)}/> Hide exact street address from public listing until booking</label>
           <button className="primary-btn" type="submit" disabled={saving}>Save property profile <CheckCircle2 size={15}/></button>
         </form>}
