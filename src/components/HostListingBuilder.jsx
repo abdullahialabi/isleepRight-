@@ -6,7 +6,7 @@ import PropertyInventoryManager from './PropertyInventoryManager.jsx';
 const PROPERTY_TYPES = ['hotel','guesthouse','backpacker','hostel','lodge','apartment','holiday_home','bnb','resort','other'];
 const BED_TYPES = ['single','twin','double','queen','king','bunk','sofa_bed','cot','crib','rollaway','other'];
 const SAFETY_TYPES = ['smoke_alarm','heat_alarm','fire_alarm','fire_extinguisher','fire_blanket','sprinkler','emergency_exit','evacuation_plan','emergency_lighting','assembly_point','first_aid_kit','carbon_monoxide_detector','emergency_contact_instructions','cctv','access_control','security_staff','gated_access','room_lock','key_card','safe','perimeter_lighting','visitor_sign_in'];
-const FACILITY_TYPES = ['pool','fireplace','garden','restaurant','bar','parking','laundry','gym','conference','airport_transfer','other'];
+const FACILITY_TYPES = ['fire_emergency','security','pool_water','fireplace_outdoor','garden','shared_facilities','restaurant','bar','parking_transport','housekeeping','laundry','gym','conference','airport_transfer','other'];
 const NEARBY_TYPES = ['restaurant','cafe','shopping_centre','beach','tourist_attraction','hospital','pharmacy','public_transport','airport','university','business_district','nature_reserve','other'];
 
 const field = (label, value, onChange, props = {}) => (
@@ -53,7 +53,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
   const [bedForm, setBedForm] = useState({ room_unit_id:'', bed_type:'single', bunk_position:'not_bunk', label:'', bunk_frame_label:'', bed_length_cm:'', bed_width_cm:'', dimensions_approximate:false });
   const [amenityForm, setAmenityForm] = useState({ amenity_id:'', availability_status:'available', notes:'' });
   const [roomAmenityForm, setRoomAmenityForm] = useState({ room_type_id:'', amenity_id:'', availability_status:'available', notes:'' });
-  const [facilityForm, setFacilityForm] = useState({ facility_type:'pool', name:'', description:'', rules:'', availability_status:'available', opening_hours:'', location_notes:'' });
+  const [facilityForm, setFacilityForm] = useState({ facility_type:'pool_water', name:'', description:'', rules:'', availability_status:'available', opening_hours:'', dimensions:'', details:'', location_notes:'' });
   const [safetyForm, setSafetyForm] = useState({ equipment_type:'smoke_alarm', availability_status:'available', quantity:1, location_area:'common_area', location_notes:'', notes:'', equipment_details:'', inspection_date:'', cctv_coverage_areas:[], evidence_media_id:'' });
   const [nearbyForm, setNearbyForm] = useState({ name:'', category:'restaurant', distance_value:'', distance_unit:'km', travel_time_minutes:'', travel_mode:'walking', address:'', latitude:'', longitude:'', description:'' });
   const [mediaForm, setMediaForm] = useState({ media_category:'exterior', room_type_id:'', nearby_place_id:'', caption:'', alt_text:'', rights_confirmed:false, file:null });
@@ -280,9 +280,9 @@ export default function HostListingBuilder({ property: initialProperty, canManag
 
   const addFacility = async (event) => {
     event.preventDefault(); setBusy(true); setError('');
-    const {error:e}=await client.from('property_facilities').insert({...facilityForm,property_id:property.id});
+    const {error:e}=await client.from('property_facilities').insert({...facilityForm,property_id:property.id,facility_details:{details:facilityForm.details||''}});
     if(!e) await client.from('properties').update({facilities_none_confirmed:false}).eq('id',property.id);
-    setBusy(false); if(e) setError(e.message); else {setFacilityForm({facility_type:'pool',name:'',description:'',rules:'',availability_status:'available',opening_hours:'',location_notes:''});await load();}
+    setBusy(false); if(e) setError(e.message); else {setFacilityForm({facility_type:'pool_water',name:'',description:'',rules:'',availability_status:'available',opening_hours:'',dimensions:'',details:'',location_notes:''});await load();}
   };
   const addSafety = async (event) => {
     event.preventDefault(); setBusy(true); setError('');
@@ -525,8 +525,8 @@ export default function HostListingBuilder({ property: initialProperty, canManag
       </div>}
 
       {tab==='facilities' && <div className="host-builder-section">
-        <h3>Property facilities</h3><form className="property-mini-form" onSubmit={addFacility}>{select('FACILITY TYPE',facilityForm.facility_type,v=>setFacilityForm(s=>({...s,facility_type:v})),FACILITY_TYPES)}{field('FACILITY NAME',facilityForm.name,v=>setFacilityForm(s=>({...s,name:v})),{required:true})}{area('DESCRIPTION',facilityForm.description,v=>setFacilityForm(s=>({...s,description:v})))}{area('RULES / GUEST CONDITIONS',facilityForm.rules,v=>setFacilityForm(s=>({...s,rules:v})))}{select('STATUS',facilityForm.availability_status,v=>setFacilityForm(s=>({...s,availability_status:v})),['available','unavailable','on_request','not_confirmed'])}{field('OPENING HOURS',facilityForm.opening_hours,v=>setFacilityForm(s=>({...s,opening_hours:v})))}{field('LOCATION NOTES',facilityForm.location_notes,v=>setFacilityForm(s=>({...s,location_notes:v})))}<button className="primary-btn" disabled={!editable||busy}><Plus size={14}/> Add facility</button></form>
-        {facilities.map(item=><div className="host-list-row" key={item.id}><span>{item.name} · {item.facility_type}</span><strong>{item.availability_status}</strong><small>{item.description} {item.rules}</small></div>)}
+        <h3>Property facilities</h3><form className="property-mini-form" onSubmit={addFacility}>{select('FACILITY TYPE',facilityForm.facility_type,v=>setFacilityForm(s=>({...s,facility_type:v})),FACILITY_TYPES)}{field('FACILITY NAME',facilityForm.name,v=>setFacilityForm(s=>({...s,name:v})),{required:true})}{area('DESCRIPTION',facilityForm.description,v=>setFacilityForm(s=>({...s,description:v})))}{area('RULES / GUEST CONDITIONS',facilityForm.rules,v=>setFacilityForm(s=>({...s,rules:v})))}{select('STATUS',facilityForm.availability_status,v=>setFacilityForm(s=>({...s,availability_status:v})),['available','unavailable','on_request','not_confirmed'])}{field('OPENING HOURS / OPERATING SEASON',facilityForm.opening_hours,v=>setFacilityForm(s=>({...s,opening_hours:v})))}{field('DIMENSIONS / CAPACITY',facilityForm.dimensions,v=>setFacilityForm(s=>({...s,dimensions:v}))}{area('DETAILS (E.G. POOL DEPTH, HEATING, LIFEGUARD, FIREPLACE TYPE, PARKING SPACES, HOUSEKEEPING)',facilityForm.details,v=>setFacilityForm(s=>({...s,details:v})),3)}{field('LOCATION NOTES',facilityForm.location_notes,v=>setFacilityForm(s=>({...s,location_notes:v})))}<button className="primary-btn" disabled={!editable||busy}><Plus size={14}/> Add facility</button></form>
+        {facilities.map(item=><div className="host-list-row" key={item.id}><span>{item.name} · {item.facility_type}</span><strong>{item.availability_status}</strong><small>{item.description} {item.rules} · {item.dimensions} · {item.facility_details?.details}</small></div>)}
         <label className="property-checkbox"><input type="checkbox" checked={Boolean(property.facilities_none_confirmed)} disabled={!editable} onChange={e=>updateProperty('facilities_none_confirmed',e.target.checked)}/> No additional property facilities</label><button className="auth-secondary" onClick={saveProfile} disabled={!editable||busy}><Save size={14}/> Save facility declaration</button>
       </div>}
 
@@ -584,7 +584,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
           {room.accessibility_notes&&<p>Accessibility: {room.accessibility_notes}</p>}
           {media.filter(item=>item.room_type_id===room.id).map(item=>signedMedia[item.id]&&<img className="host-preview-image" key={item.id} src={signedMedia[item.id]} alt={item.alt_text}/>)}
         </article>)}
-        <h3>Facilities</h3>{facilities.map(item=><p key={item.id}>{item.name}: {item.description} {item.rules} {item.opening_hours?' · '+item.opening_hours:''}</p>)}
+        <h3>Facilities</h3>{facilities.map(item=><p key={item.id}>{item.name}: {item.description} {item.rules} {item.dimensions?' · '+item.dimensions:''} {item.facility_details?.details} {item.opening_hours?' · '+item.opening_hours:''}</p>)}
         <h3>Safety and emergency information</h3><p className="muted">Host declarations are factual disclosures, not independent safety or compliance certification.</p>
         {safety.map(item=><p key={item.id}>{item.equipment_type.replaceAll('_',' ')} · {item.availability_status} · Qty {item.quantity??'—'} · {item.location_area} · {item.location_notes}</p>)}
         <h3>Guest policies</h3>
