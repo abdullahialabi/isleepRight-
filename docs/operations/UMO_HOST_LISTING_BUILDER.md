@@ -28,7 +28,7 @@ Drafts are persisted as records are saved. Hosts can leave the workspace and ret
 
 - Organisation owner: organisation-wide property access, verification evidence, property team assignment and revocation.
 - Property manager: access only to properties assigned to them, subject to the listing permissions assigned by the owner.
-- Property staff: assigned-property read access in this milestone; listing structure and inventory changes are disabled by default.
+- Property staff: assigned-property read-only access through a limited projection; private host contacts, exact address, coordinates and evidence are not returned. Listing structure and inventory changes are disabled.
 - iSleepRight administrator: review access remains protected by the existing AAL2 requirement.
 
 A manager or staff member must already have an iSleepRight account before the owner assigns their email to a property. Invitation delivery is part of the later team-management milestone.
