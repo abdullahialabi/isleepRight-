@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(10);
+select plan(14);
 
 select has_table('public','property_buildings','property buildings table exists');
 select has_table('public','room_units','physical room units are modelled separately');
@@ -17,6 +17,11 @@ select ok(
   (select relrowsecurity from pg_class where oid='public.property_authority_documents'::regclass),
   'verification evidence table has row-level security enabled'
 );
+
+select ok(not has_column_privilege('anon','public.properties','address_line_1','SELECT'),'anonymous clients cannot query raw street address');
+select ok(not has_column_privilege('anon','public.properties','latitude','SELECT'),'anonymous clients cannot query exact property coordinates');
+select ok(not has_column_privilege('anon','public.properties','email','SELECT'),'anonymous clients cannot query host email');
+select ok(has_table_privilege('anon','public.public_property_locations','SELECT'),'anonymous guests can use the controlled public location projection');
 
 select * from finish();
 rollback;
