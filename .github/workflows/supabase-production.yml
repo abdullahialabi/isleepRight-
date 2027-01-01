@@ -86,6 +86,9 @@ jobs:
       - name: Apply reviewed database migrations
         run: supabase db push --remote="$SUPABASE_DB_URL" --yes
 
+      - name: Provision private property media and evidence buckets
+        run: supabase seed buckets --remote="$SUPABASE_PROJECT_ID" --yes
+
       - name: Deploy administrator invitation function
         run: supabase functions deploy invite-administrator --remote="$SUPABASE_PROJECT_ID" --yes
 
