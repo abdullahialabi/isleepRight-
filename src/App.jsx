@@ -21,11 +21,15 @@ const stays = [
   { id: 6, name: 'The Copper Loft', place: 'Rosebank, Johannesburg', type: 'Apartment', price: 1320, rating: 4.6, reviews: 43, tag: 'Design-led stay', image: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=1200&q=85', features: ['Kitchen', 'Workspace', 'Gym'] }
 ];
 
+function WhatsAppIcon() {
+  return <svg className="whatsapp-mark" viewBox="0 0 32 32" role="img" aria-label="WhatsApp" focusable="false"><path fill="#25D366" d="M16 1.5A14.3 14.3 0 0 0 3.7 23.1L2 30l7.1-1.8A14.5 14.5 0 1 0 16 1.5Z"/><path fill="#fff" d="M23.7 20.6c-.3-.2-2.2-1.1-2.6-1.2-.4-.1-.6-.2-.9.2-.3.4-1 1.2-1.2 1.4-.2.2-.4.3-.8.1-.4-.2-1.6-.6-3-1.9-1.1-1-1.9-2.2-2.1-2.6-.2-.4 0-.6.2-.8l.6-.7c.2-.2.3-.4.4-.6.1-.2 0-.5 0-.7-.1-.2-.9-2.1-1.2-2.8-.3-.7-.6-.6-.9-.6h-.8c-.3 0-.7.1-1 .5-.4.4-1.3 1.3-1.3 3.1s1.3 3.6 1.5 3.9c.2.3 2.6 4 6.3 5.6.9.4 1.6.6 2.2.8.9.3 1.7.2 2.3.1.7-.1 2.2-.9 2.5-1.8.3-.9.3-1.6.2-1.8-.1-.2-.3-.3-.7-.5Z"/></svg>;
+}
+
 function App() {
   const isAdminHost = window.location.hostname === 'admin.isleepright.com';
   const isWwwHost = window.location.hostname === 'www.isleepright.com';
   const isAppHost = window.location.hostname === 'app.isleepright.com';
-  const [page, setPage] = useState(() => isAdminHost ? 'auth' : isAppHost ? (new URLSearchParams(window.location.search).get('payment') === 'return' ? 'payment-return' : 'dashboard') : 'home');
+  const [page, setPage] = useState(() => isAdminHost ? 'auth' : isAppHost ? (new URLSearchParams(window.location.search).get('payment') === 'return' ? 'payment-return' : new URLSearchParams(window.location.search).get('auth') === '1' ? 'auth' : 'dashboard') : 'home');
   const [selected, setSelected] = useState(stays[0]);
   const [query, setQuery] = useState('Cape Town');
   const [guests, setGuests] = useState('2 guests');
@@ -44,6 +48,7 @@ function App() {
   const [sessionLoading, setSessionLoading] = useState(true);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [authReturnPage, setAuthReturnPage] = useState('home');
+  const whatsappSupportNumber = String(import.meta.env.VITE_WHATSAPP_SUPPORT_NUMBER || '').replace(/\\D/g, '');
 
   useEffect(() => {
     if (isWwwHost) {
@@ -87,6 +92,12 @@ function App() {
   const filtered = useMemo(() => stays.filter(s => (filter === 'All stays' || s.type === filter) && (query.trim() === '' || (s.place + s.name).toLowerCase().includes(query.toLowerCase()) || query.toLowerCase().includes('south africa'))), [filter, query]);
 
   const go = (next) => { setPage(next); setMobileOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const openWhatsAppHelp = () => {
+    if (!whatsappSupportNumber) { go('help'); return; }
+    const message = encodeURIComponent('Hello iSleepRight, I need help with my stay or account.');
+    window.open(`https://wa.me/${whatsappSupportNumber}?text=${message}`, '_blank', 'noopener,noreferrer');
+    setMobileOpen(false);
+  };
   const openAuth = (returnTo = 'home') => { setAuthReturnPage(returnTo); go('auth'); };
   const searchAvailable = async () => {
     if (!checkIn || !checkOut || checkOut <= checkIn) {
@@ -158,11 +169,10 @@ function App() {
       <nav className={mobileOpen ? 'main-nav open' : 'main-nav'}>
         <button className={page === 'home' ? 'nav-active' : ''} onClick={() => go('home')}>Stays</button>
         <button onClick={() => go('discover')}>Destinations</button>
-        <button onClick={() => go('discover')}>Deals</button>
         <button onClick={() => go('partner-apply')}>List your property</button>
-        <button onClick={() => go('help')}>Help</button>
+        <button className="nav-whatsapp-help" onClick={openWhatsAppHelp}><WhatsAppIcon/> WhatsApp Help</button>
       </nav>
-      <div className="header-actions"><button className="sign-in" onClick={() => window.location.assign('https://app.isleepright.com')}>Guest Login <ArrowRight size={15}/></button></div>
+      <div className="header-actions"><button className="sign-in" onClick={() => window.location.assign('https://app.isleepright.com/?auth=1')}>Sign in as a guest <ArrowRight size={15}/></button></div>
       <button className="mobile-menu" onClick={() => setMobileOpen(!mobileOpen)}>{mobileOpen ? <X/> : <Menu/>}</button>
     </header>
 
@@ -205,7 +215,7 @@ function App() {
 
     {page === 'partner-apply' && <PartnerApplicationPage session={session} onBack={() => go('home')} onSignIn={() => openAuth('home')} onPartner={() => go('provider')}/>}
 
-    {page === 'help' && <main className="page-wrap narrow-page"><div className="eyebrow">GUEST SUPPORT</div><h1>Help is part of the experience.</h1><p className="muted">The iSleepRight support journey is planned to include guest-property messaging, support cases, reservation changes, cancellation guidance and dispute tracking. Live support channels will be published before launch.</p><div className="booking-note"><ShieldCheck size={18}/><span>For this preview, no support case or message is submitted.</span></div><button className="primary-btn" onClick={()=>go('home')}>Back to iSleepRight</button></main>}
+    {page === 'help' && <main className="page-wrap narrow-page"><div className="eyebrow">WHATSAPP GUEST SUPPORT</div><h1>How can we help?</h1><p className="muted">Contact the iSleepRight support team on WhatsApp for help with your account, stay or reservation.</p>{whatsappSupportNumber ? <a className="primary-btn whatsapp-cta" href={`https://wa.me/${whatsappSupportNumber}?text=${encodeURIComponent('Hello iSleepRight, I need help with my stay or account.')}`} target="_blank" rel="noreferrer"><WhatsAppIcon/> Start a WhatsApp chat</a> : <div className="booking-note"><WhatsAppIcon/><span>The WhatsApp support number still needs to be configured before guests can start a support chat.</span></div>}<button className="primary-btn" onClick={()=>go('home')}>Back to iSleepRight</button></main>}
 
     {page === 'provider' && <PartnerWorkspacePage session={session} onBack={() => go('home')} onSignIn={() => go('auth')} onApply={() => go('partner-apply')}/>}
     {page === 'admin' && <AdminApplicationsPage session={session} onBack={() => go('home')} onAccount={() => openAuth('home')}/>}
