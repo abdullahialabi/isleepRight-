@@ -173,29 +173,30 @@ export default function HostListingBuilder({ property: initialProperty, canManag
   const addRoom = async (event) => {
     event.preventDefault(); setBusy(true); setError(''); setMessage('');
     try {
-      const { data: room, error: roomError } = await client.from('room_types').insert({
-        property_id:property.id,name:roomForm.name.trim(),description:roomForm.description || null,
-        room_kind:roomForm.room_kind,pricing_unit:roomForm.pricing_unit,inventory_unit:roomForm.pricing_unit,
-        max_adults:Number(roomForm.max_adults),max_children:Number(roomForm.max_children),
-        room_area:Number(roomForm.room_area),area_unit:roomForm.area_unit,room_length:Number(roomForm.room_length),room_width:Number(roomForm.room_width),dimension_unit:roomForm.dimension_unit,bathroom_type:roomForm.bathroom_type,
-        bathroom_count:Number(roomForm.bathroom_count),accessibility_notes:roomForm.accessibility_notes || null,
-        bed_configuration:roomForm.bed_type==='bunk' ? 'Bunk beds' : roomForm.bed_type,
-      }).select('*').single();
+      const { error: roomError } = await client.rpc('create_room_type_with_inventory', {
+        p_property_id:property.id,
+        p_name:roomForm.name.trim(),
+        p_description:roomForm.description || null,
+        p_room_kind:roomForm.room_kind,
+        p_pricing_unit:roomForm.pricing_unit,
+        p_max_adults:Number(roomForm.max_adults),
+        p_max_children:Number(roomForm.max_children),
+        p_room_area:Number(roomForm.room_area),
+        p_area_unit:roomForm.area_unit,
+        p_room_length:Number(roomForm.room_length),
+        p_room_width:Number(roomForm.room_width),
+        p_dimension_unit:roomForm.dimension_unit,
+        p_bathroom_type:roomForm.bathroom_type,
+        p_bathroom_count:Number(roomForm.bathroom_count),
+        p_accessibility_notes:roomForm.accessibility_notes || null,
+        p_unit_label:roomForm.unit_label.trim(),
+        p_bed_type:roomForm.bed_type,
+        p_bunk_upper:Number(roomForm.bunk_upper),
+        p_bunk_lower:Number(roomForm.bunk_lower),
+      });
       if (roomError) throw roomError;
-      const { data: unit, error: unitError } = await client.from('room_units').insert({
-        property_id:property.id,room_type_id:room.id,unit_label:roomForm.unit_label.trim() || 'Unit 1',
-      }).select('id').single();
-      if (unitError) throw unitError;
-      const bedRows = [];
-      if (roomForm.bed_type==='bunk') {
-        for (let i=0;i<Number(roomForm.bunk_upper);i++) bedRows.push({room_unit_id:unit.id,bed_type:'bunk',bunk_position:'upper'});
-        for (let i=0;i<Number(roomForm.bunk_lower);i++) bedRows.push({room_unit_id:unit.id,bed_type:'bunk',bunk_position:'lower'});
-      } else bedRows.push({room_unit_id:unit.id,bed_type:roomForm.bed_type,bunk_position:'not_bunk'});
-      if (!bedRows.length) throw new Error('Add at least one upper or lower bunk sleeping place.');
-      const { error: bedError } = await client.from('room_beds').insert(bedRows);
-      if (bedError) throw bedError;
       setRoomForm({name:'',description:'',room_kind:'private',pricing_unit:'room',max_adults:2,max_children:0,room_area:'',area_unit:'sqm',room_length:'',room_width:'',dimension_unit:'m',bathroom_type:'ensuite',bathroom_count:1,accessibility_notes:'',unit_label:'Room 1',bed_type:'queen',bunk_upper:0,bunk_lower:0});
-      setMessage('Room type, physical unit and bed records saved separately.');
+      setMessage('Room type, physical room unit and individual bed records saved atomically.');
       await load();
     } catch(err) { setError(err?.message || 'Room details could not be saved.'); }
     finally { setBusy(false); }
