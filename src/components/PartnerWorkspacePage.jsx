@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Building2, CheckCircle2, Clock3, Edit3, Plus, Send, ShieldCheck } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase.js';
 import PropertyInventoryManager from './PropertyInventoryManager.jsx';
+import HostListingBuilder from './HostListingBuilder.jsx';
 
 const emptyForm = {
   organization_id: '',
@@ -240,11 +241,12 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
                   {property.verification_note && <p className="partner-review-note">Review note: {property.verification_note}</p>}
                   <div className="partner-property-actions">
                     {canManage && ['draft', 'rejected'].includes(property.status) && <button className="auth-secondary" onClick={() => startEdit(property)}><Edit3 size={14}/> Edit draft</button>}
-                    {canManage && ['draft', 'rejected'].includes(property.status) && <button className="primary-btn" onClick={() => submitForReview(property)} disabled={busy}><Send size={14}/> Submit for review</button>}
+                    
                     {property.status === 'active' && <span className="partner-published-note"><CheckCircle2 size={14}/> Public listing</span>}
                     {property.status === 'pending_review' && <span className="partner-published-note"><Clock3 size={14}/> Awaiting review</span>}
                   </div>
                   <PropertyInventoryManager property={property} canManage={canManage} editable={['draft', 'rejected'].includes(property.status)}/>
+                  {canManage && ['draft', 'rejected'].includes(property.status) && <HostListingBuilder property={property} busy={busy} onSubmitForReview={() => submitForReview(property)}/ >}
                 </article>
               ))}
             </div>
