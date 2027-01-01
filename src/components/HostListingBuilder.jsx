@@ -305,15 +305,13 @@ export default function HostListingBuilder({ property: initialProperty, canManag
       const file=mediaForm.file;
       if(file.size>10*1024*1024) throw new Error('Images must be 10 MB or smaller.');
       if(!['image/jpeg','image/png','image/webp'].includes(file.type)) throw new Error('Use a JPEG, PNG or WebP image.');
-      let optimizedBlob=file;
-      if(typeof createImageBitmap==='function') {
-        const bitmap=await createImageBitmap(file);
-        if(bitmap.width<400||bitmap.height<300) {bitmap.close();throw new Error('Image dimensions must be at least 400 × 300 pixels.');}
-        const scale=Math.min(1,2000/Math.max(bitmap.width,bitmap.height));
-        const canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
-        const context=canvas.getContext('2d');context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
-        optimizedBlob=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Image optimisation failed.')),'image/webp',0.82));
-      }
+      if(typeof createImageBitmap!=='function') throw new Error('Use a modern browser with image processing support to upload listing photos.');
+      const bitmap=await createImageBitmap(file);
+      if(bitmap.width<400||bitmap.height<300) {bitmap.close();throw new Error('Image dimensions must be at least 400 × 300 pixels.');}
+      const scale=Math.min(1,2000/Math.max(bitmap.width,bitmap.height));
+      const canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+      const context=canvas.getContext('2d');context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+      const optimizedBlob=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Image optimisation failed.')),'image/webp',0.82));
       const token=crypto.randomUUID();
       const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
       const path=property.id+'/'+mediaForm.media_category+'/'+token+'-original-'+safeName;
