@@ -115,7 +115,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
 
   const checklist = useMemo(() => {
     const hasRoomDetails = rooms.length > 0 && rooms.every(room =>
-      Number(room.room_area)>0 && Number(room.room_length)>0 && Number(room.room_width)>0 && room.bathroom_type && units.some(unit => unit.room_type_id===room.id && beds.some(bed => bed.room_unit_id===unit.id))
+      Number(room.room_area)>0 && Number(room.room_length)>0 && Number(room.room_width)>0 && room.bathroom_type && units.some(unit => unit.room_type_id===room.id) && units.filter(unit => unit.room_type_id===room.id).every(unit => beds.some(bed => bed.room_unit_id===unit.id))
     );
     const hasRoomPhotos = rooms.length > 0 && rooms.every(room => media.some(item => item.room_type_id===room.id && item.moderation_status!=='rejected'));
     const identity = documents.some(doc => doc.document_type==='identity_document');
@@ -399,8 +399,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
           {field('ROOM TYPE NAME',roomForm.name,v=>setRoomForm(s=>({...s,name:v})),{required:true})}
           {area('ROOM DESCRIPTION',roomForm.description,v=>setRoomForm(s=>({...s,description:v})),2)}
           <div className="partner-form-grid">
-            {select('ROOM TYPE',roomForm.room_kind,v=>setRoomForm(s=>({...s,room_kind:v})),[{value:'private',label:'Private room'},{value:'dormitory',label:'Shared dormitory'}])}
-            {select('PRICING UNIT',roomForm.pricing_unit,v=>setRoomForm(s=>({...s,pricing_unit:v})),[{value:'room',label:'Per room / night'},{value:'bed',label:'Per bed / night'}])}
+            {select('ROOM TYPE',roomForm.room_kind,v=>setRoomForm(s=>({...s,room_kind:v,pricing_unit:v==='dormitory'?'bed':'room'})),[{value:'private',label:'Private room · priced per room'},{value:'dormitory',label:'Shared dormitory · priced per bed'}])}
             {field('MAX ADULTS',roomForm.max_adults,v=>setRoomForm(s=>({...s,max_adults:v})),{type:'number',min:1,max:20,required:true})}
             {field('MAX CHILDREN',roomForm.max_children,v=>setRoomForm(s=>({...s,max_children:v})),{type:'number',min:0,max:20})}
             {field('ROOM AREA',roomForm.room_area,v=>setRoomForm(s=>({...s,room_area:v})),{type:'number',min:0.1,step:'0.01',required:true})}
@@ -422,7 +421,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
           <button className="auth-secondary" onClick={()=>addUnit(room)} disabled={!editable||busy}><Plus size={14}/> Add physical unit</button>
           {units.filter(unit=>unit.room_type_id===room.id).map(unit=><div className="host-unit-row" key={unit.id}><span><Building2 size={14}/> {unit.unit_label}</span><span>{beds.filter(bed=>bed.room_unit_id===unit.id).length} sleeping places</span><button className="auth-secondary" onClick={()=>addBed(unit)} disabled={!editable||busy}>Add bed</button>{beds.filter(bed=>bed.room_unit_id===unit.id).map(bed=><small key={bed.id}>{bed.bed_type.replaceAll('_',' ')}{bed.bunk_position!=='not_bunk'?' · '+bed.bunk_position+' bunk':''}</small>)}</div>)}
         </article>)}
-        {bedForm.room_unit_id && <form className="property-mini-form" onSubmit={saveBed}><h4>Add sleeping place</h4>{select('BED TYPE',bedForm.bed_type,v=>setBedForm(s=>({...s,bed_type:v})),BED_TYPES)}{bedForm.bed_type==='bunk'&&select('BUNK POSITION',bedForm.bunk_position,v=>setBedForm(s=>({...s,bunk_position:v})),[{value:'upper',label:'Upper bunk'},{value:'lower',label:'Lower bunk'}])}{field('BED LABEL (OPTIONAL)',bedForm.label,v=>setBedForm(s=>({...s,label:v})))}<button className="primary-btn" disabled={!editable||busy}>Save bed</button></form>}
+        {bedForm.room_unit_id && <form className="property-mini-form" onSubmit={saveBed}><h4>Add sleeping place</h4>{select('BED TYPE',bedForm.bed_type,v=>setBedForm(s=>({...s,bed_type:v,bunk_position:v==='bunk'?'upper':'not_bunk'})),BED_TYPES)}{bedForm.bed_type==='bunk'&&select('BUNK POSITION',bedForm.bunk_position,v=>setBedForm(s=>({...s,bunk_position:v})),[{value:'upper',label:'Upper bunk'},{value:'lower',label:'Lower bunk'}])}{field('BED LABEL (OPTIONAL)',bedForm.label,v=>setBedForm(s=>({...s,label:v})))}<button className="primary-btn" disabled={!editable||busy}>Save bed</button></form>}
         <PropertyInventoryManager property={property} canManage={canManage} editable={editable} allowRoomCreation={false}/>
       </div>}
 
