@@ -1014,29 +1014,29 @@ grant execute on function private.can_access_property_storage_object(text,boolea
 create policy property_media_objects_select on storage.objects for select to authenticated
   using (bucket_id='property-media' and private.can_access_property_storage_object(name));
 create policy property_media_objects_insert on storage.objects for insert to authenticated
-  with check (bucket_id='property-media' and private.can_access_property_storage_object(name)
+  with check (bucket_id='property-media' and private.can_edit_property_storage_object(name)
     and private.is_verified_user());
 create policy property_media_objects_update on storage.objects for update to authenticated
-  using (bucket_id='property-media' and private.can_access_property_storage_object(name)
+  using (bucket_id='property-media' and private.can_edit_property_storage_object(name)
     and private.is_verified_user())
-  with check (bucket_id='property-media' and private.can_access_property_storage_object(name)
+  with check (bucket_id='property-media' and private.can_edit_property_storage_object(name)
     and private.is_verified_user());
 create policy property_media_objects_delete on storage.objects for delete to authenticated
-  using (bucket_id='property-media' and private.can_access_property_storage_object(name)
+  using (bucket_id='property-media' and private.can_edit_property_storage_object(name)
     and private.is_verified_user());
 
 create policy host_verification_objects_select on storage.objects for select to authenticated
   using (bucket_id='host-verification' and private.can_access_property_storage_object(name,true));
 create policy host_verification_objects_insert on storage.objects for insert to authenticated
-  with check (bucket_id='host-verification' and private.can_access_property_storage_object(name,true)
+  with check (bucket_id='host-verification' and private.can_edit_property_storage_object(name)
     and private.is_verified_user());
 create policy host_verification_objects_update on storage.objects for update to authenticated
-  using (bucket_id='host-verification' and private.can_access_property_storage_object(name,true)
+  using (bucket_id='host-verification' and private.can_edit_property_storage_object(name)
     and private.is_verified_user())
-  with check (bucket_id='host-verification' and private.can_access_property_storage_object(name,true)
+  with check (bucket_id='host-verification' and private.can_edit_property_storage_object(name)
     and private.is_verified_user());
 create policy host_verification_objects_delete on storage.objects for delete to authenticated
-  using (bucket_id='host-verification' and private.can_access_property_storage_object(name,true)
+  using (bucket_id='host-verification' and private.can_edit_property_storage_object(name)
     and private.is_verified_user());
 
 grant all privileges on all tables in schema public to service_role;
