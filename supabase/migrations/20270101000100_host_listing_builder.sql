@@ -3,6 +3,9 @@
 
 alter table public.properties
   add column if not exists legal_business_name text,
+  add column if not exists operating_status text not null default 'operating' check (operating_status in ('operating','temporarily_closed','seasonal','not_yet_open')),
+  add column if not exists host_terms_accepted_at timestamptz,
+  add column if not exists host_privacy_accepted_at timestamptz,
   add column if not exists host_type text not null default 'business' check (host_type in ('individual','business','manager')),
   add column if not exists suburb text,
   add column if not exists directions text,
@@ -34,6 +37,20 @@ alter table public.room_types
   add column if not exists gender_policy text,
   add column if not exists locker_arrangements text,
   add column if not exists accessibility_notes text;
+
+create table if not exists public.property_members (
+  id uuid primary key default gen_random_uuid(),
+  property_id uuid not null references public.properties(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  role text not null check (role in ('manager','staff')),
+  permissions jsonb not null default '{"listing_manage":false,"inventory_manage":false,"reservations_manage":false,"guest_contact":false}'::jsonb,
+  status text not null default 'active' check (status in ('pending','active','suspended','removed')),
+  assigned_by uuid not null default auth.uid() references auth.users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(property_id,user_id)
+);
+create index if not exists property_members_user_idx on public.property_members(user_id,status);
 
 create table if not exists public.property_buildings (
   id uuid primary key default gen_random_uuid(),
@@ -199,15 +216,16 @@ create index if not exists property_authority_documents_property_idx on public.p
 
 -- Every new public table is explicitly exposed only to the roles that need it.
 grant select on public.amenity_catalog to anon, authenticated;
-grant select,insert,update,delete on public.property_buildings,public.room_units,public.beds,
+grant select,insert,update,delete on public.property_members,public.property_buildings,public.room_units,public.beds,
  public.property_amenities,public.room_amenities,public.property_facilities,
  public.property_safety_declarations,public.property_media,public.property_nearby_places,
  public.property_authority_documents to authenticated;
-grant all on public.property_buildings,public.room_units,public.beds,
+grant all on public.property_members,public.property_buildings,public.room_units,public.beds,
  public.amenity_catalog,public.property_amenities,public.room_amenities,
  public.property_facilities,public.property_safety_declarations,public.property_media,
  public.property_nearby_places,public.property_authority_documents to service_role;
 
+alter table public.property_members enable row level security;
 alter table public.property_buildings enable row level security;
 alter table public.room_units enable row level security;
 alter table public.beds enable row level security;
@@ -221,6 +239,11 @@ alter table public.property_nearby_places enable row level security;
 alter table public.property_authority_documents enable row level security;
 
 create policy "amenity catalogue is readable" on public.amenity_catalog for select to anon,authenticated using (is_active);
+create policy "property members read" on public.property_members for select to authenticated using (
+ user_id=(select auth.uid()) or exists(select 1 from public.properties p where p.id=property_id and private.is_org_member(p.organization_id,'owner')) or private.has_admin_aal2());
+create policy "property members manage" on public.property_members for all to authenticated using (
+ exists(select 1 from public.properties p where p.id=property_id and private.is_org_member(p.organization_id,'owner')) and private.is_verified_user())
+ with check (exists(select 1 from public.properties p where p.id=property_id and private.is_org_member(p.organization_id,'owner')) and private.is_verified_user());
 create policy "property buildings read" on public.property_buildings for select to authenticated using (private.can_manage_property(property_id) or private.has_admin_aal2());
 create policy "property buildings manage" on public.property_buildings for all to authenticated using (private.can_manage_property_settings(property_id) and private.is_verified_user()) with check (private.can_manage_property_settings(property_id) and private.is_verified_user());
 create policy "room units read" on public.room_units for select to authenticated using (private.can_manage_property(property_id) or private.has_admin_aal2());
@@ -257,6 +280,46 @@ create policy "nearby places manage" on public.property_nearby_places for all to
 create policy "authority documents read" on public.property_authority_documents for select to authenticated using (private.can_manage_property_settings(property_id) or private.has_admin_aal2());
 create policy "authority documents manage" on public.property_authority_documents for all to authenticated using (private.can_manage_property_settings(property_id) and private.is_verified_user()) with check (private.can_manage_property_settings(property_id) and private.is_verified_user());
 
+create or replace function private.can_manage_property(target_property uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $fn$
+ select exists(select 1 from public.properties p where p.id=target_property and private.is_org_member(p.organization_id,'owner'))
+ or exists(select 1 from public.property_members pm where pm.property_id=target_property and pm.user_id=(select auth.uid()) and pm.status='active')
+ or private.has_admin_aal2();
+$fn$;
+
+create or replace function private.can_manage_property_settings(target_property uuid)
+returns boolean language sql stable security definer set search_path = ''
+as $fn$
+ select exists(select 1 from public.properties p where p.id=target_property and private.is_org_member(p.organization_id,'owner'))
+ or exists(select 1 from public.property_members pm where pm.property_id=target_property and pm.user_id=(select auth.uid()) and pm.status='active' and pm.role='manager' and coalesce((pm.permissions->>'listing_manage')::boolean,false))
+ or private.has_admin_aal2();
+$fn$;
+
+create or replace function public.assign_property_manager(p_property_id uuid,p_email text,p_role text default 'manager',p_permissions jsonb default '{"listing_manage":true,"inventory_manage":true,"reservations_manage":true,"guest_contact":true}'::jsonb)
+returns uuid language plpgsql security definer set search_path = ''
+as $fn$
+declare target_user uuid; org_id uuid; member_id uuid;
+begin
+ if (select auth.uid()) is null then raise exception 'Authentication required'; end if;
+ select organization_id into org_id from public.properties where id=p_property_id;
+ if org_id is null then raise exception 'Property not found'; end if;
+ if not private.is_org_member(org_id,'owner') then raise exception 'Only the organisation owner can assign property managers'; end if;
+ if p_role not in ('manager','staff') then raise exception 'Role must be manager or staff'; end if;
+ select id into target_user from auth.users where lower(email)=lower(trim(p_email));
+ if target_user is null then raise exception 'This email does not have an iSleepRight account yet. Ask the person to register first.'; end if;
+ insert into public.property_members(property_id,user_id,role,permissions,status,assigned_by)
+ values(p_property_id,target_user,p_role,coalesce(p_permissions,'{}'::jsonb),'active',(select auth.uid()))
+ on conflict(property_id,user_id) do update set role=excluded.role,permissions=excluded.permissions,status='active',assigned_by=excluded.assigned_by,updated_at=now()
+ returning id into member_id;
+ insert into public.audit_events(actor_user_id,action,target_type,target_id,metadata)
+ values((select auth.uid()),'property_member_assigned','property_member',member_id::text,jsonb_build_object('property_id',p_property_id,'user_id',target_user,'role',p_role));
+ return member_id;
+end;
+$fn$;
+revoke all on function public.assign_property_manager(uuid,text,text,jsonb) from public,anon;
+grant execute on function public.assign_property_manager(uuid,text,text,jsonb) to authenticated;
+
 create or replace function private.property_listing_checklist(target_property uuid)
 returns jsonb language plpgsql stable security definer set search_path = ''
 as $fn$
@@ -281,7 +344,7 @@ begin
     jsonb_build_object('key','room_inventory','label','Room types, physical room units and beds entered','complete',room_count>0 and unit_count>0 and bed_count>0),
     jsonb_build_object('key','room_details','label','Room measurements, bathroom details and room amenities completed','complete',
       not exists(select 1 from public.room_types rt where rt.property_id=target_property and rt.is_active and (rt.room_area_m2 is null or rt.bathroom_type is null))
-      and exists(select 1 from public.room_amenities ra join public.room_types rt on rt.id=ra.room_type_id where rt.property_id=target_property)),
+      and not exists(select 1 from public.room_types rt where rt.property_id=target_property and rt.is_active and not exists(select 1 from public.room_amenities ra where ra.room_type_id=rt.id))),
     jsonb_build_object('key','safety','label','Safety equipment and emergency information declared','complete',p.safety_information_confirmed and exists(select 1 from public.property_safety_declarations s where s.property_id=target_property)),
     jsonb_build_object('key','facilities','label','Property facilities entered or confirmed none','complete',p.facilities_confirmed_none or exists(select 1 from public.property_facilities f where f.property_id=target_property)),
     jsonb_build_object('key','photos','label','Property cover photo and labelled room photo uploaded','complete',
@@ -399,12 +462,14 @@ using (bucket_id='property-evidence' and exists (
  select 1 from public.properties p where p.id::text=(storage.foldername(name))[1]
  and private.can_manage_property_settings(p.id) and private.is_verified_user()));
 create policy "property media signed read" on storage.objects for select to anon,authenticated
-using (bucket_id='property-media' and exists (
- select 1 from public.property_media m join public.properties p on p.id=m.property_id
- where m.storage_path=name and m.moderation_status='approved' and p.status='active' and p.is_published))
-or (bucket_id='property-media' and exists (
- select 1 from public.properties p where p.id::text=(storage.foldername(name))[1]
- and (private.can_manage_property(p.id) or private.has_admin_aal2())));
+using (
+ (bucket_id='property-media' and exists (
+  select 1 from public.property_media m join public.properties p on p.id=m.property_id
+  where m.storage_path=name and m.moderation_status='approved' and p.status='active' and p.is_published))
+ or (bucket_id='property-media' and exists (
+  select 1 from public.properties p where p.id::text=(storage.foldername(name))[1]
+  and (private.can_manage_property(p.id) or private.has_admin_aal2())))
+);
 create policy "property media upload by assigned owner" on storage.objects for insert to authenticated
 with check (bucket_id='property-media' and exists (
  select 1 from public.properties p where p.id::text=(storage.foldername(name))[1]
