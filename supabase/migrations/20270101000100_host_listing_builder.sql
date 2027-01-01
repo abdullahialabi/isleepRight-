@@ -738,42 +738,6 @@ begin
 end;
 $function$;
 
-drop trigger if exists properties_listing_audit on public.properties;
-create trigger properties_listing_audit after insert or update or delete on public.properties for each row execute function private.audit_property_listing_change();
-
-drop trigger if exists room_types_listing_audit on public.room_types;
-create trigger room_types_listing_audit after insert or update or delete on public.room_types for each row execute function private.audit_property_listing_change();
-
-drop trigger if exists property_buildings_listing_audit on public.property_buildings;
-create trigger property_buildings_listing_audit after insert or update or delete on public.property_buildings for each row execute function private.audit_property_listing_change();
-
-drop trigger if exists room_units_listing_audit on public.room_units;
-create trigger room_units_listing_audit after insert or update or delete on public.room_units for each row execute function private.audit_property_listing_change();
-
-drop trigger if exists beds_listing_audit on public.beds;
-create trigger beds_listing_audit after insert or update or delete on public.beds for each row execute function private.audit_property_listing_change();
-
-drop trigger if exists property_amenities_listing_audit on public.property_amenities;
-create trigger property_amenities_listing_audit after insert or update or delete on public.property_amenities for each row execute function private.audit_property_listing_change();
-
-drop trigger if exists room_amenities_listing_audit on public.room_amenities;
-create trigger room_amenities_listing_audit after insert or update or delete on public.room_amenities for each row execute function private.audit_property_listing_change();
-
-drop trigger if exists property_facilities_listing_audit on public.property_facilities;
-create trigger property_facilities_listing_audit after insert or update or delete on public.property_facilities for each row execute function private.audit_property_listing_change();
-
-drop trigger if exists property_safety_declarations_listing_audit on public.property_safety_declarations;
-create trigger property_safety_declarations_listing_audit after insert or update or delete on public.property_safety_declarations for each row execute function private.audit_property_listing_change();
-
-drop trigger if exists property_media_listing_audit on public.property_media;
-create trigger property_media_listing_audit after insert or update or delete on public.property_media for each row execute function private.audit_property_listing_change();
-
-drop trigger if exists property_nearby_places_listing_audit on public.property_nearby_places;
-create trigger property_nearby_places_listing_audit after insert or update or delete on public.property_nearby_places for each row execute function private.audit_property_listing_change();
-
-drop trigger if exists property_authority_documents_listing_audit on public.property_authority_documents;
-create trigger property_authority_documents_listing_audit after insert or update or delete on public.property_authority_documents for each row execute function private.audit_property_listing_change();
-
 -- Audit listing edits without copying sensitive values or storage paths into the audit log.
 create or replace function private.audit_property_listing_change()
 returns trigger language plpgsql security definer set search_path = ''
@@ -819,6 +783,42 @@ begin
   return new;
 end;
 $fn$;
+
+drop trigger if exists properties_listing_audit on public.properties;
+create trigger properties_listing_audit after insert or update or delete on public.properties for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists room_types_listing_audit on public.room_types;
+create trigger room_types_listing_audit after insert or update or delete on public.room_types for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists property_buildings_listing_audit on public.property_buildings;
+create trigger property_buildings_listing_audit after insert or update or delete on public.property_buildings for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists room_units_listing_audit on public.room_units;
+create trigger room_units_listing_audit after insert or update or delete on public.room_units for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists beds_listing_audit on public.beds;
+create trigger beds_listing_audit after insert or update or delete on public.beds for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists property_amenities_listing_audit on public.property_amenities;
+create trigger property_amenities_listing_audit after insert or update or delete on public.property_amenities for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists room_amenities_listing_audit on public.room_amenities;
+create trigger room_amenities_listing_audit after insert or update or delete on public.room_amenities for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists property_facilities_listing_audit on public.property_facilities;
+create trigger property_facilities_listing_audit after insert or update or delete on public.property_facilities for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists property_safety_declarations_listing_audit on public.property_safety_declarations;
+create trigger property_safety_declarations_listing_audit after insert or update or delete on public.property_safety_declarations for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists property_media_listing_audit on public.property_media;
+create trigger property_media_listing_audit after insert or update or delete on public.property_media for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists property_nearby_places_listing_audit on public.property_nearby_places;
+create trigger property_nearby_places_listing_audit after insert or update or delete on public.property_nearby_places for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists property_authority_documents_listing_audit on public.property_authority_documents;
+create trigger property_authority_documents_listing_audit after insert or update or delete on public.property_authority_documents for each row execute function private.audit_property_listing_change();
 
 -- Storage objects are governed by RLS; provision both buckets as PRIVATE through the Storage API.
 create policy "property evidence upload by assigned owner" on storage.objects for insert to authenticated
