@@ -69,7 +69,7 @@ values
   ('30000000-0000-4000-8000-000000000010', '30000000-0000-4000-8000-000000000003', 'staff', 'active');
 
 insert into public.properties (
-  id, organization_id, name, slug, property_type, city, status, is_published
+  id, organization_id, name, slug, property_type, city, address_line_1, latitude, longitude, facilities_confirmed_none, nearby_places_confirmed_none, safety_information_confirmed, status, is_published
 )
 values (
   '30000000-0000-4000-8000-000000000020',
@@ -78,6 +78,12 @@ values (
   'review-test-house',
   'guesthouse',
   'Cape Town',
+  '1 Test Street',
+  -33.9249,
+  18.4241,
+  true,
+  true,
+  true,
   'draft',
   false
 );
@@ -110,6 +116,28 @@ insert into public.nightly_rates (rate_plan_id, stay_date, amount)
 values
   ('30000000-0000-4000-8000-000000000040', '2027-01-20', 1200),
   ('30000000-0000-4000-8000-000000000040', '2027-01-21', 1200);
+update public.room_types set room_area_m2=18,bathroom_type='private_ensuite' where id='30000000-0000-4000-8000-000000000030';
+
+insert into public.room_units(id,property_id,room_type_id,unit_label)
+values('30000000-0000-4000-8000-000000000050','30000000-0000-4000-8000-000000000020','30000000-0000-4000-8000-000000000030','101');
+insert into public.beds(id,property_id,room_unit_id,label,bed_type)
+values('30000000-0000-4000-8000-000000000051','30000000-0000-4000-8000-000000000020','30000000-0000-4000-8000-000000000050','Queen bed','queen');
+insert into public.room_amenities(room_type_id,amenity_id,availability_status)
+select '30000000-0000-4000-8000-000000000030',id,'available' from public.amenity_catalog where code='wifi';
+
+insert into public.property_authority_documents(property_id,document_type,storage_path,original_filename,uploaded_by)
+values
+ ('30000000-0000-4000-8000-000000000020','host_identity','30000000-0000-4000-8000-000000000020/authority/id.pdf','id.pdf','30000000-0000-4000-8000-000000000002'),
+ ('30000000-0000-4000-8000-000000000020','ownership','30000000-0000-4000-8000-000000000020/authority/title.pdf','title.pdf','30000000-0000-4000-8000-000000000002');
+
+insert into public.property_safety_declarations(property_id,feature_type,status,quantity,declared_by)
+values('30000000-0000-4000-8000-000000000020','smoke_alarm','available',2,'30000000-0000-4000-8000-000000000002');
+
+insert into public.property_media(property_id,category,storage_path,alt_text,is_cover,uploaded_by)
+values
+ ('30000000-0000-4000-8000-000000000020','property','30000000-0000-4000-8000-000000000020/cover.jpg','Front exterior of the property',true,'30000000-0000-4000-8000-000000000002'),
+ ('30000000-0000-4000-8000-000000000020','room','30000000-0000-4000-8000-000000000020/room.jpg','Queen bedroom with en-suite bathroom',false,'30000000-0000-4000-8000-000000000002');
+
 
 select set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000002', true);
 select set_config(
