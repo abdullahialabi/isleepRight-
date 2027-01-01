@@ -32,7 +32,7 @@ export default function AdminApplicationsPage({ session, onBack, onAccount }) {
         .order('submitted_at', { ascending: true }),
       client
         .from('properties')
-        .select('id,organization_id,name,property_type,description,city,province,suburb,address_line_1,address_line_2,postal_code,country_code,latitude,longitude,check_in_time,check_out_time,guest_rules,cancellation_policy,status,created_at')
+        .select('id,organization_id,name,property_type,description,city,province,suburb,address_line_1,address_line_2,postal_code,country_code,latitude,longitude,check_in_time,check_out_time,guest_rules,cancellation_policy,short_summary,target_guest_types,languages_spoken,landmark,hide_exact_address_until_booking,operating_status,legal_business_name,email,phone,website,reception_hours,quiet_hours,minimum_guest_age,smoking_policy,pets_policy,children_policy,parking_policy,payment_methods,emergency_contact_name,emergency_contact_phone,onsite_contact_name,onsite_contact_phone,guest_support_email,guest_support_phone,host_emergency_instructions,accessibility_notes,status,created_at')
         .eq('status', 'pending_review')
         .order('created_at', { ascending: true }),
     ]);
