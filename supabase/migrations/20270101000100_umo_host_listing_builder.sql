@@ -47,6 +47,8 @@ begin
 end;
 $constraint$;
 
+create unique index if not exists room_types_id_property_unique on public.room_types(id,property_id);
+
 do $constraint$
 begin
   if not exists (select 1 from pg_constraint where conname='room_types_dorm_bed_capacity') then
