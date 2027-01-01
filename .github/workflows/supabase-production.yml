@@ -55,7 +55,7 @@ jobs:
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-      SUPABASE_PROJECT_ID: ticikkgnppqgevwylyzo
+      SUPABASE_PROJECT_ID: ummydvrqtyuqcnbgclrq
 
     steps:
       - name: Check out source
@@ -79,8 +79,8 @@ jobs:
         run: |
           echo "Production Supabase target: $SUPABASE_PROJECT_ID"
           case "$SUPABASE_DB_URL" in
-            *ticikkgnppqgevwylyzo*) echo "Database URL matches the iSleepRight production project." ;;
-            *) echo "::error::SUPABASE_DB_URL does not target the Blue eagle corp iSleepRight production project."; exit 1 ;;
+            *ummydvrqtyuqcnbgclrq*) echo "Database URL matches the connected iSleepRight production project." ;;
+            *) echo "::error::SUPABASE_DB_URL does not target the connected iSleepRight production project."; exit 1 ;;
           esac
 
       - name: Apply reviewed database migrations
