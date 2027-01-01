@@ -614,8 +614,8 @@ begin
     raise exception 'Administrator MFA (AAL2) is required';
   end if;
   if p_decision not in ('approved','rejected') then raise exception 'Decision must be approved or rejected'; end if;
-  if p_decision='rejected' and nullif(trim(coalesce(p_decision_note,'')),'') is null then
-    raise exception 'A recorded reason is required when requesting changes';
+  if nullif(trim(coalesce(p_decision_note,'')),'') is null then
+    raise exception 'A verification decision note is required';
   end if;
 
   select * into p from public.properties where id=p_property_id for update;
