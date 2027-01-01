@@ -26,7 +26,7 @@ jobs:
       - name: Set up Supabase CLI for local tests
         uses: supabase/setup-cli@v1
         with:
-          version: 2.67.1
+          version: 3.0.0
       - name: Start local Supabase
         id: start-supabase
         timeout-minutes: 10
@@ -85,6 +85,12 @@ jobs:
 
       - name: Apply reviewed database migrations
         run: supabase db push --remote="$SUPABASE_DB_URL" --yes
+
+      - name: Provision private property media and evidence buckets
+        run: supabase seed buckets --remote="$SUPABASE_PROJECT_ID" --yes
+
+      - name: Run Supabase database advisors
+        run: supabase db advisors --remote="$SUPABASE_PROJECT_ID"
 
       - name: Deploy administrator invitation function
         run: supabase functions deploy invite-administrator --remote="$SUPABASE_PROJECT_ID" --yes

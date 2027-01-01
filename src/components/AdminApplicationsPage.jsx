@@ -6,6 +6,11 @@ export default function AdminApplicationsPage({ session, onBack, onAccount }) {
   const [access, setAccess] = useState('checking');
   const [applications, setApplications] = useState([]);
   const [pendingProperties, setPendingProperties] = useState([]);
+  const [propertyEvidence, setPropertyEvidence] = useState([]);
+  const [propertyMedia, setPropertyMedia] = useState([]);
+  const [propertyRooms, setPropertyRooms] = useState([]);
+  const [propertySafety, setPropertySafety] = useState([]);
+  const [propertyFacilities, setPropertyFacilities] = useState([]);
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [noteById, setNoteById] = useState({});
@@ -28,16 +33,43 @@ export default function AdminApplicationsPage({ session, onBack, onAccount }) {
         .select('id,user_id,business_name,registration_number,contact_phone,website,message,status,submitted_at')
         .in('status', ['submitted', 'under_review'])
         .order('submitted_at', { ascending: true }),
-      client
-        .from('properties')
-        .select('id,organization_id,name,property_type,description,city,province,status,created_at')
-        .eq('status', 'pending_review')
-        .order('created_at', { ascending: true }),
+      client.rpc('get_admin_property_review_queue'),
     ]);
     if (queryError || propertyError) setError(queryError?.message || propertyError?.message || 'Review queue could not be loaded.');
     else {
       setApplications(data || []);
       setPendingProperties(properties || []);
+      const ids = (properties || []).map(item => item.id);
+      if (ids.length) {
+        const [docs, photos, rooms, safetyRows, facilitiesRows] = await Promise.all([
+          client.from('property_authority_documents').select('id,property_id,document_type,original_filename,status,storage_path,uploaded_at').in('property_id',ids),
+          client.from('property_media').select('id,property_id,category,room_type_id,storage_path,caption,alt_text,moderation_status,is_cover').in('property_id',ids),
+          client.from('room_types').select('id,property_id,name,room_kind,room_area_m2,bathroom_type,max_adults,max_children').in('property_id',ids),
+          client.from('property_safety_declarations').select('id,property_id,feature_type,status,quantity,location_notes,details').in('property_id',ids),
+          client.from('property_facilities').select('id,property_id,name,facility_type,availability_status,description,rules').in('property_id',ids),
+        ]);
+        const detailError = docs.error || photos.error || rooms.error || safetyRows.error || facilitiesRows.error;
+        if (detailError) setError(detailError.message);
+        const evidenceRows = docs.data || [];
+        const mediaRows = photos.data || [];
+        const [evidenceWithLinks, mediaWithLinks] = await Promise.all([
+          Promise.all(evidenceRows.map(async item => {
+            const { data: signed } = await client.storage.from('property-evidence').createSignedUrl(item.storage_path,600);
+            return {...item,signedUrl:signed?.signedUrl || null};
+          })),
+          Promise.all(mediaRows.map(async item => {
+            const { data: signed } = await client.storage.from('property-media').createSignedUrl(item.storage_path,3600);
+            return {...item,signedUrl:signed?.signedUrl || null};
+          })),
+        ]);
+        setPropertyEvidence(evidenceWithLinks);
+        setPropertyMedia(mediaWithLinks);
+        setPropertyRooms(rooms.data || []);
+        setPropertySafety(safetyRows.data || []);
+        setPropertyFacilities(facilitiesRows.data || []);
+      } else {
+        setPropertyEvidence([]); setPropertyMedia([]); setPropertyRooms([]); setPropertySafety([]); setPropertyFacilities([]);
+      }
     }
     setLoading(false);
   };
@@ -193,6 +225,13 @@ export default function AdminApplicationsPage({ session, onBack, onAccount }) {
                 <article className="admin-application" key={property.id}>
                   <div className="admin-application-title"><div><h3>{property.name}</h3><span>{[property.city, property.province].filter(Boolean).join(', ')} · {property.property_type}</span></div><span className="status-chip">Pending review</span></div>
                   {property.description && <p className="admin-application-message">{property.description}</p>}
+                  <div className="admin-listing-review-details">
+                    <div><strong>Rooms</strong>{propertyRooms.filter(r=>r.property_id===property.id).map(r=><p key={r.id}>{r.name} · {r.room_kind} · {r.room_area_m2||'—'} m² · {r.bathroom_type||'bathroom not declared'}</p>)}</div>
+                    <div><strong>Host evidence (private)</strong>{propertyEvidence.filter(d=>d.property_id===property.id).map(d=><p key={d.id}>{d.document_type.replaceAll('_',' ')} · {d.original_filename} · {d.status} {d.signedUrl && <>· <a href={d.signedUrl} target="_blank" rel="noreferrer">Review document</a></>}</p>)}</div>
+                    <div><strong>Listing photos</strong><div className="admin-review-media">{propertyMedia.filter(m=>m.property_id===property.id).map(m=><figure key={m.id}>{m.signedUrl && <img src={m.signedUrl} alt={m.alt_text}/>}<figcaption>{m.category} · {m.caption||m.alt_text} · {m.moderation_status}</figcaption></figure>)}</div></div>
+                    <div><strong>Safety declarations</strong>{propertySafety.filter(x=>x.property_id===property.id).map(x=><p key={x.id}>{x.feature_type.replaceAll('_',' ')} · {x.status} · {x.location_notes||'No location note'}</p>)}</div>
+                    <div><strong>Facilities</strong>{propertyFacilities.filter(x=>x.property_id===property.id).map(x=><p key={x.id}>{x.name} · {x.availability_status} · {x.rules||x.description||''}</p>)}</div>
+                  </div>
                   <label className="auth-input"><span>VERIFICATION NOTE (OPTIONAL)</span><textarea className="partner-notes" rows={2} maxLength={2000} value={propertyNoteById[property.id] || ''} onChange={e => setPropertyNoteById(current => ({ ...current, [property.id]: e.target.value }))} placeholder="Record verification findings or required changes…"/></label>
                   <div className="admin-application-actions">
                     <button className="admin-reject-btn" onClick={() => reviewProperty(property, 'rejected')} disabled={propertyBusyId === property.id}><XCircle size={15}/> Request changes</button>

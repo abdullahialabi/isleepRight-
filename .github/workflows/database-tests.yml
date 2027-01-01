@@ -1,5 +1,9 @@
 name: Database security tests
 
+concurrency:
+  group: database-tests-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   pull_request:
     paths:
@@ -19,12 +23,12 @@ jobs:
         id: setup-cli
         uses: supabase/setup-cli@v1
         with:
-          version: 2.67.1
+          version: 3.0.0
 
       - name: Start local Supabase
         id: start-supabase
         timeout-minutes: 8
-        run: supabase start --debug
+        run: supabase start -x studio,mailpit,supavisor,realtime,edge-runtime,logflare,postgres-meta,vector,imgproxy --ignore-health-check --debug
 
       - name: Apply migrations and run pgTAP tests
         run: supabase test db

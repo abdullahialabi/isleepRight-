@@ -153,11 +153,11 @@ select ok(
 );
 
 select ok(
-  has_table_privilege('anon', 'public.properties', 'SELECT')
+  has_column_privilege('anon', 'public.properties', 'id', 'SELECT')
   and has_table_privilege('anon', 'public.room_types', 'SELECT')
   and has_table_privilege('anon', 'public.rate_plans', 'SELECT')
   and has_table_privilege('anon', 'public.nightly_rates', 'SELECT'),
-  'anonymous visitors can query only the public listing surface (RLS still filters rows)'
+  'anonymous visitors can query only explicitly granted public listing columns'
 );
 
 select ok(

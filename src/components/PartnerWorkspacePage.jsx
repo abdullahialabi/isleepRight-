@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Building2, CheckCircle2, Clock3, Edit3, Plus, Send, ShieldCheck } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase.js';
 import PropertyInventoryManager from './PropertyInventoryManager.jsx';
+import HostListingBuilder from './HostListingBuilder.jsx';
 
 const emptyForm = {
   organization_id: '',
@@ -37,6 +38,7 @@ function makeSlug(value) {
 
 export default function PartnerWorkspacePage({ session, onBack, onSignIn, onApply }) {
   const [memberships, setMemberships] = useState([]);
+  const [propertyAssignments, setPropertyAssignments] = useState([]);
   const [organizations, setOrganizations] = useState([]);
   const [properties, setProperties] = useState([]);
   const [form, setForm] = useState(emptyForm);
@@ -47,7 +49,7 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
   const [message, setMessage] = useState('');
 
   const client = getSupabaseClient();
-  const canManage = memberships.some(item => ['owner', 'manager'].includes(item.role));
+  const canCreateProperty = memberships.some(item => item.role === 'owner');
 
   const loadWorkspace = async () => {
     if (!client || !session) {
@@ -56,18 +58,19 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
     }
     setLoading(true);
     setError('');
-    const { data: memberRows, error: memberError } = await client
-      .from('organization_memberships')
-      .select('organization_id,role,status')
-      .eq('status', 'active');
+    const [{ data: memberRows, error: memberError }, { data: assignmentRows, error: assignmentError }] = await Promise.all([
+      client.from('organization_memberships').select('organization_id,role,status').eq('status','active'),
+      client.from('property_members').select('property_id,role,permissions,status').eq('user_id',session.user.id).eq('status','active'),
+    ]);
 
-    if (memberError) {
-      setError(memberError.message);
+    if (memberError || assignmentError) {
+      setError(memberError?.message || assignmentError?.message || 'Workspace access could not be loaded.');
       setLoading(false);
       return;
     }
     const activeMemberships = memberRows || [];
     setMemberships(activeMemberships);
+    setPropertyAssignments(assignmentRows || []);
     const organizationIds = activeMemberships.map(item => item.organization_id);
 
     if (organizationIds.length === 0) {
@@ -77,14 +80,16 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
       return;
     }
 
-    const [{ data: orgRows, error: orgError }, { data: propertyRows, error: propertyError }] = await Promise.all([
+    const [{ data: orgRows, error: orgError }, { data: partnerRows, error: partnerError }, { data: staffRows, error: staffError }] = await Promise.all([
       client.from('organizations').select('id,display_name').in('id', organizationIds),
-      client.from('properties').select('id,organization_id,name,slug,property_type,description,email,phone,website,country_code,city,province,address_line_1,address_line_2,postal_code,latitude,longitude,status,is_published,verification_note,created_at').in('organization_id', organizationIds).order('created_at', { ascending: false }),
+      client.rpc('get_partner_properties'),
+      client.rpc('get_staff_properties'),
     ]);
 
-    if (orgError || propertyError) setError(orgError?.message || propertyError?.message || 'Workspace data could not be loaded.');
+    if (orgError || partnerError || staffError) setError(orgError?.message || partnerError?.message || staffError?.message || 'Workspace data could not be loaded.');
+    const propertyRows=[...(partnerRows||[]),...(staffRows||[])].sort((a,b)=>new Date(b.created_at)-new Date(a.created_at));
     setOrganizations(orgRows || []);
-    setProperties(propertyRows || []);
+    setProperties(propertyRows);
     setLoading(false);
   };
 
@@ -231,7 +236,12 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
             <div className="partner-workspace-section-title"><div><div className="eyebrow">PROPERTY LISTINGS</div><h2>Your properties</h2></div><span className="partner-role-pill">{properties.length} listings</span></div>
             {properties.length === 0 && <p className="muted">No property drafts yet. Create your first listing below.</p>}
             <div className="partner-property-list">
-              {properties.map(property => (
+              {properties.map(property => {
+                const isOrganisationOwner = memberships.some(item=>item.organization_id===property.organization_id && item.role==='owner');
+                const assignment = propertyAssignments.find(item=>item.property_id===property.id);
+                const canManageListing = isOrganisationOwner || (assignment?.role==='manager' && assignment.permissions?.listing_manage===true);
+                const canManageInventory = isOrganisationOwner || (assignment?.role==='manager' && assignment.permissions?.inventory_manage===true);
+                return (
                 <article className="partner-property-row" key={property.id}>
                   <div className="partner-property-title">
                     <div><h3>{property.name}</h3><p>{[property.city, property.province].filter(Boolean).join(', ')}</p></div>
@@ -239,18 +249,20 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
                   </div>
                   {property.verification_note && <p className="partner-review-note">Review note: {property.verification_note}</p>}
                   <div className="partner-property-actions">
-                    {canManage && ['draft', 'rejected'].includes(property.status) && <button className="auth-secondary" onClick={() => startEdit(property)}><Edit3 size={14}/> Edit draft</button>}
-                    {canManage && ['draft', 'rejected'].includes(property.status) && <button className="primary-btn" onClick={() => submitForReview(property)} disabled={busy}><Send size={14}/> Submit for review</button>}
+                    {canManageListing && ['draft', 'rejected'].includes(property.status) && <button className="auth-secondary" onClick={() => startEdit(property)}><Edit3 size={14}/> Edit draft</button>}
+                    
                     {property.status === 'active' && <span className="partner-published-note"><CheckCircle2 size={14}/> Public listing</span>}
                     {property.status === 'pending_review' && <span className="partner-published-note"><Clock3 size={14}/> Awaiting review</span>}
                   </div>
-                  <PropertyInventoryManager property={property} canManage={canManage} editable={['draft', 'rejected'].includes(property.status)}/>
+                  <PropertyInventoryManager property={property} canManage={canManageInventory} editable={canManageInventory && ['draft', 'rejected'].includes(property.status)}/>
+                  {canManageListing && ['draft', 'rejected'].includes(property.status) && <HostListingBuilder property={property} busy={busy} onSubmitForReview={() => submitForReview(property)} />}
                 </article>
-              ))}
+                );
+              })}
             </div>
           </section>
 
-          {canManage && (
+          {canCreateProperty && (
             <section className="partner-workspace-card">
               <div className="eyebrow">{editingId ? 'EDIT PROPERTY DRAFT' : 'NEW PROPERTY'}</div>
               <h2>{editingId ? 'Update your draft.' : 'Create a property draft.'}</h2>
@@ -259,7 +271,7 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
                 {!editingId && <label className="auth-input"><span>ORGANISATION</span><select value={form.organization_id || organizations[0]?.id || ''} onChange={e => updateField('organization_id', e.target.value)} required>{organizations.map(org => <option key={org.id} value={org.id}>{org.display_name}</option>)}</select></label>}
                 <label className="auth-input"><span>PROPERTY NAME</span><input value={form.name} onChange={e => updateField('name', e.target.value)} required maxLength={160}/></label>
                 <label className="auth-input"><span>PUBLIC URL SLUG (OPTIONAL)</span><input value={form.slug} onChange={e => updateField('slug', e.target.value)} placeholder={makeSlug(form.name)}/></label>
-                <label className="auth-input"><span>PROPERTY TYPE</span><select value={form.property_type} onChange={e => updateField('property_type', e.target.value)}><option value="guesthouse">Guesthouse</option><option value="hotel">Hotel</option><option value="lodge">Lodge</option><option value="bnb">Bed & breakfast</option><option value="hostel">Hostel</option><option value="apartment">Apartment</option><option value="other">Other</option></select></label>
+                <label className="auth-input"><span>PROPERTY TYPE</span><select value={form.property_type} onChange={e => updateField('property_type', e.target.value)}><option value="hotel">Hotel</option><option value="guesthouse">Guesthouse</option><option value="backpacker">Backpacker / hostel</option><option value="lodge">Lodge</option><option value="apartment">Apartment</option><option value="holiday_home">Holiday home</option><option value="bnb">Bed & breakfast</option><option value="resort">Resort</option><option value="other">Other</option></select></label>
                 <label className="auth-input"><span>DESCRIPTION</span><textarea className="partner-notes" rows={3} value={form.description} onChange={e => updateField('description', e.target.value)} maxLength={4000}/></label>
                 <div className="partner-form-grid">
                   <label className="auth-input"><span>EMAIL</span><input type="email" value={form.email} onChange={e => updateField('email', e.target.value)}/></label>

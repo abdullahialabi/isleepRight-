@@ -36,3 +36,13 @@ verify_jwt = true
 
 [functions.paystack-webhook]
 verify_jwt = false
+
+[storage.buckets.property-media]
+public = false
+file_size_limit = "10MiB"
+allowed_mime_types = ["image/jpeg", "image/png", "image/webp"]
+
+[storage.buckets.property-evidence]
+public = false
+file_size_limit = "10MiB"
+allowed_mime_types = ["application/pdf", "image/jpeg", "image/png"]

@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, BedDouble, CalendarDays, CheckCircle2, MapPin, ShieldCheck } from 'lucide-react';
+import { getSupabaseClient } from '../lib/supabase.js';
 
 export function LiveSearchResults({ results, loading, error, checkIn, checkOut, guests, query, searched, onSelect, onBack }) {
   const nights = checkIn && checkOut
@@ -49,22 +51,91 @@ export function LiveSearchResults({ results, loading, error, checkIn, checkOut, 
 }
 
 export function LivePropertyPage({ property, checkIn, checkOut, guests, onBack, onBook }) {
+  const [details, setDetails] = useState(null);
+  const [location, setLocation] = useState(null);
+  const [media, setMedia] = useState([]);
+  const [amenities, setAmenities] = useState([]);
+  const [facilities, setFacilities] = useState([]);
+  const [safety, setSafety] = useState([]);
+  const [nearby, setNearby] = useState([]);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsError, setDetailsError] = useState('');
+  const client = getSupabaseClient();
+
+  useEffect(() => {
+    if (!property?.property_id || !client) return;
+    let active = true;
+    const load = async () => {
+      setDetailsLoading(true); setDetailsError('');
+      try {
+        const [locationResult, propertyResult, mediaResult, propertyAmenities, roomAmenities, facilityResult, safetyResult, nearbyResult] = await Promise.all([
+          client.rpc('get_public_property_location',{p_property_id:property.property_id}).maybeSingle(),
+          client.from('properties').select('short_summary,check_in_time,check_out_time,reception_hours,quiet_hours,age_restrictions,smoking_policy,pets_policy,children_policy,parking_details').eq('id',property.property_id).maybeSingle(),
+          client.from('property_media').select('id,storage_path,category,caption,alt_text,is_cover,sort_order').eq('property_id',property.property_id).eq('moderation_status','approved').order('sort_order'),
+          client.from('property_amenities').select('amenity_catalog(display_name,category)').eq('property_id',property.property_id).eq('availability_status','available'),
+          client.from('room_amenities').select('amenity_catalog(display_name,category)').eq('room_type_id',property.room_type_id).eq('availability_status','available'),
+          client.from('property_facilities').select('id,name,facility_type,description,rules,opening_hours,availability_status').eq('property_id',property.property_id).eq('availability_status','available'),
+          client.from('property_safety_declarations').select('id,feature_type,status,location_notes,details').eq('property_id',property.property_id),
+          client.from('property_nearby_places').select('id,name,category,distance_value,distance_unit,description').eq('property_id',property.property_id),
+        ]);
+        const firstError = locationResult.error || propertyResult.error || mediaResult.error || propertyAmenities.error || roomAmenities.error || facilityResult.error || safetyResult.error || nearbyResult.error;
+        if (firstError) throw firstError;
+        const photoRows = mediaResult.data || [];
+        const photoLinks = await Promise.all(photoRows.map(async item => {
+          const { data, error } = await client.storage.from('property-media').createSignedUrl(item.storage_path,3600);
+          return {...item,url:error ? null : data?.signedUrl || null};
+        }));
+        if (!active) return;
+        setLocation(locationResult.data || null);
+        setDetails(propertyResult.data || null);
+        setMedia(photoLinks.filter(item=>item.url));
+        setAmenities([...(propertyAmenities.data||[]),...(roomAmenities.data||[])].map(item=>item.amenity_catalog?.display_name).filter(Boolean));
+        setFacilities(facilityResult.data || []);
+        setSafety(safetyResult.data || []);
+        setNearby(nearbyResult.data || []);
+      } catch (err) {
+        if (active) setDetailsError(err?.message || 'Listing details could not be loaded.');
+      } finally { if (active) setDetailsLoading(false); }
+    };
+    load();
+    return () => { active = false; };
+  }, [property?.property_id, property?.room_type_id, client]);
+
   if (!property) return null;
   const nights = Math.max(0, Math.round((new Date(`${checkOut}T00:00:00Z`) - new Date(`${checkIn}T00:00:00Z`)) / 86400000));
+  const cover = media.find(item=>item.is_cover) || media[0];
   return (
     <main className="page-wrap live-property-page">
       <button className="back-link" onClick={onBack}><ArrowLeft size={15}/> Back to search results</button>
       <div className="live-property-heading">
         <div className="eyebrow">VERIFIED ACCOMMODATION LISTING</div>
         <h1>{property.property_name}</h1>
-        <p><MapPin size={15}/> {[property.city, property.province].filter(Boolean).join(', ')}</p>
+        <p><MapPin size={15}/> {[location?.suburb,property.city,property.province].filter(Boolean).join(', ')}</p>
+        {location?.address_line_1 && <p className="live-property-exact-address">{[location.address_line_1,location.address_line_2,location.postal_code].filter(Boolean).join(', ')}</p>}
       </div>
       <div className="live-property-layout">
         <section className="live-property-info">
-          <div className="live-property-placeholder"><ShieldCheck size={30}/><span>Verified property listing</span><small>Property photos will appear after partner media review is enabled.</small></div>
+          {media.length ? <div className="live-property-gallery">
+            {cover && <img className="live-property-cover" src={cover.url} alt={cover.alt_text||property.property_name}/>}
+            <div className="live-property-thumbnails">{media.filter(item=>item.id!==cover?.id).slice(0,5).map(item=><img key={item.id} src={item.url} alt={item.alt_text||item.caption||'Property photo'}/>)}</div>
+          </div> : <div className="live-property-placeholder"><ShieldCheck size={30}/><span>Verified property listing</span><small>{detailsLoading?'Loading approved property photos…':'Property photos will appear after partner media review.'}</small></div>}
+          {detailsError && <div className="auth-error" role="alert">{detailsError}</div>}
           <h2>About this property</h2>
-          <p>{property.description || 'The accommodation provider has not added a description yet.'}</p>
+          <p>{details?.short_summary || property.description || 'The accommodation provider has not added a description yet.'}</p>
           <div className="live-stay-room"><BedDouble size={16}/><span>{property.room_type_name} · {property.rate_plan_name}</span></div>
+          {amenities.length>0&&<><h3>Available amenities</h3><div className="live-property-chip-list">{[...new Set(amenities)].map(name=><span key={name}>{name}</span>)}</div></>}
+          {facilities.length>0&&<><h3>Facilities</h3>{facilities.map(item=><p key={item.id}><strong>{item.name}</strong>{item.description? ` · ${item.description}`:''}{item.opening_hours? ` · ${item.opening_hours}`:''}</p>)}</>}
+          {(details?.check_in_time||details?.check_out_time||details?.quiet_hours||details?.smoking_policy||details?.pets_policy||details?.children_policy||details?.parking_details)&&<><h3>Guest policies</h3><div className="live-property-policies">
+            {details?.check_in_time&&<p>Check-in: {String(details.check_in_time).slice(0,5)}</p>}
+            {details?.check_out_time&&<p>Check-out: {String(details.check_out_time).slice(0,5)}</p>}
+            {details?.quiet_hours&&<p>Quiet hours: {details.quiet_hours}</p>}
+            {details?.smoking_policy&&<p>Smoking: {details.smoking_policy.replaceAll('_',' ')}</p>}
+            {details?.pets_policy&&<p>Pets: {details.pets_policy.replaceAll('_',' ')}</p>}
+            {details?.children_policy&&<p>Children: {details.children_policy.replaceAll('_',' ')}</p>}
+            {details?.parking_details&&<p>Parking: {details.parking_details}</p>}
+          </div></>}
+          {safety.length>0&&<><h3>Safety information</h3>{safety.map(item=><p key={item.id}>{item.feature_type.replaceAll('_',' ')} · {item.status.replaceAll('_',' ')}{item.location_notes? ` · ${item.location_notes}`:''}</p>)}<p className="muted">Safety information is provided by the host and is not an independent certification or inspection.</p></>}
+          {nearby.length>0&&<><h3>Nearby places</h3>{nearby.map(item=><p key={item.id}><MapPin size={13}/> {item.name} · {item.distance_value??'—'} {item.distance_unit}</p>)}</>}
           <div className="live-property-assurance"><ShieldCheck size={17}/><span>This listing has passed iSleepRight property review. Availability and rates are retrieved from the marketplace database.</span></div>
         </section>
         <aside className="live-property-booking">
