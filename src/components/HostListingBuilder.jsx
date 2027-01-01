@@ -255,6 +255,9 @@ export default function HostListingBuilder({ property: initialProperty, canManag
     finally { setBusy(false); }
   };
 
+  const updateUnitStatus = async (unit,status) => {
+    setBusy(true);const {error:e}=await client.from('room_units').update({unit_status:status}).eq('id',unit.id);setBusy(false);if(e)setError(e.message);else await load();
+  };
   const addUnit = (room) => {
     setUnitForm({room_type_id:room.id,unit_label:'',building_id:'',floor_label:'',unit_status:'active',notes:''});
     setTab('rooms');
