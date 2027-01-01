@@ -454,10 +454,10 @@ export default function HostListingBuilder({ property: initialProperty, canManag
           <label className="property-checkbox"><input type="checkbox" checked={Boolean(property.hide_exact_address_until_booking)} onChange={e=>updateProperty('hide_exact_address_until_booking',e.target.checked)}/> Hide the exact street address from guests until booking (show area only).</label>
           <h3>Operations and guest policies</h3>
           <div className="partner-form-grid">{field('RECEPTION HOURS',property.reception_hours,v=>updateProperty('reception_hours',v))}{field('QUIET HOURS',property.quiet_hours,v=>updateProperty('quiet_hours',v))}{field('MINIMUM GUEST AGE',property.minimum_guest_age,v=>updateProperty('minimum_guest_age',v),{type:'number',min:0,max:100})}</div>
-          {field('SMOKING POLICY',property.smoking_policy,v=>updateProperty('smoking_policy',v),{required:true,placeholder:'e.g. Non-smoking indoors; designated outdoor area'})}
-          {field('PETS POLICY',property.pets_policy,v=>updateProperty('pets_policy',v),{required:true,placeholder:'e.g. No pets / pets by prior approval'})}
-          {field('CHILDREN POLICY',property.children_policy,v=>updateProperty('children_policy',v),{required:true,placeholder:'e.g. Children welcome; cot on request'})}
-          {field('PARKING POLICY',property.parking_policy,v=>updateProperty('parking_policy',v),{required:true,placeholder:'e.g. Free secure parking / no parking'})}
+          {select('SMOKING POLICY',property.smoking_policy,v=>updateProperty('smoking_policy',v),[{value:'non_smoking',label:'Non-smoking'},{value:'designated_area_only',label:'Smoking only in designated areas'},{value:'smoking_allowed',label:'Smoking allowed in permitted areas'}],{required:true})}
+          {select('PETS POLICY',property.pets_policy,v=>updateProperty('pets_policy',v),[{value:'not_allowed',label:'Pets not allowed'},{value:'allowed',label:'Pets allowed'},{value:'on_request',label:'Pets by prior approval'}],{required:true})}
+          {select('CHILDREN POLICY',property.children_policy,v=>updateProperty('children_policy',v),[{value:'welcome',label:'Children welcome'},{value:'adults_only',label:'Adults only'},{value:'restricted',label:'Age / room restrictions apply'},{value:'on_request',label:'Children by prior arrangement'}],{required:true})}
+          {select('PARKING POLICY',property.parking_policy,v=>updateProperty('parking_policy',v),[{value:'free_on_site',label:'Free on-site parking'},{value:'paid_on_site',label:'Paid on-site parking'},{value:'off_site',label:'Off-site parking'},{value:'on_request',label:'Parking by prior arrangement'},{value:'no_parking',label:'No parking'}],{required:true})}
           {field('PAYMENT METHODS (COMMA-SEPARATED)',(property.payment_methods||[]).join(', '),v=>updateProperty('payment_methods',v.split(',').map(x=>x.trim()).filter(Boolean)),{required:true})}
           {area('GUEST RULES',property.guest_rules,v=>updateProperty('guest_rules',v))}
           {area('CANCELLATION POLICY',property.cancellation_policy,v=>updateProperty('cancellation_policy',v))}
@@ -604,7 +604,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
         <h3>Safety and emergency information</h3><p className="muted">Host declarations are factual disclosures, not independent safety or compliance certification.</p>
         {safety.map(item=><p key={item.id}>{item.equipment_type.replaceAll('_',' ')} · {item.availability_status} · Qty {item.quantity??'—'} · {item.location_area} · {item.location_notes}</p>)}
         <h3>Guest policies</h3>
-        <p>Smoking: {property.smoking_policy} · Pets: {property.pets_policy} · Children: {property.children_policy} · Parking: {property.parking_policy}</p>
+        <p>Smoking: {property.smoking_policy?.replaceAll('_',' ')} · Pets: {property.pets_policy?.replaceAll('_',' ')} · Children: {property.children_policy?.replaceAll('_',' ')} · Parking: {property.parking_policy?.replaceAll('_',' ')}</p>
         {property.minimum_guest_age!=null&&<p>Minimum guest age: {property.minimum_guest_age}</p>}
         {property.reception_hours&&<p>Reception hours: {property.reception_hours}</p>}
         {property.quiet_hours&&<p>Quiet hours: {property.quiet_hours}</p>}
