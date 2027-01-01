@@ -24,7 +24,7 @@ alter table public.properties
   add column if not exists payment_methods text[] not null default '{}',
   add column if not exists emergency_contact_name text,
   add column if not exists emergency_contact_phone text,
-  add column if not exists hide_exact_address boolean not null default false,
+  add column if not exists hide_exact_address boolean not null default true,
   add column if not exists facilities_confirmed_none boolean not null default false,
   add column if not exists nearby_places_confirmed_none boolean not null default false,
   add column if not exists safety_information_confirmed boolean not null default false;
