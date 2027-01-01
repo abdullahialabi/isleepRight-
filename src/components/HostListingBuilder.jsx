@@ -40,6 +40,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
   const [signedMedia, setSignedMedia] = useState({});
   const [signedDocs, setSignedDocs] = useState({});
   const [termsAccepted, setTermsAccepted] = useState(false);
+  const [consentRecorded, setConsentRecorded] = useState(false);
   const [tab, setTab] = useState('property');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -96,7 +97,8 @@ export default function HostListingBuilder({ property: initialProperty, canManag
       if(nightlyResult.error)throw nightlyResult.error;
       setInventory(inventoryResult.data||[]);setNightlyRates(nightlyResult.data||[]);
       const currentUser = await client.auth.getUser();
-      setTermsAccepted((consents||[]).some(item => item.terms_version==='2027-01-01' && item.privacy_version==='2027-01-01' && currentUser.data.user?.id));
+      const recorded=(consents||[]).some(item => item.terms_version==='2027-01-01' && item.privacy_version==='2027-01-01' && currentUser.data.user?.id);
+      setTermsAccepted(recorded);setConsentRecorded(recorded);
       const unitIds = u.map(item => item.id);
       if (unitIds.length) {
         const { data: bedRows, error: bedError } = await client.from('room_beds').select('*').in('room_unit_id',unitIds).order('created_at');
@@ -159,10 +161,10 @@ export default function HostListingBuilder({ property: initialProperty, canManag
     event?.preventDefault();
     setBusy(true); setError(''); setMessage('');
     const payload = {
-      name:property.name.trim(), property_type:property.property_type,
+      name:(property.name||'').trim(), property_type:property.property_type,
       other_property_type:property.other_property_type || null, legal_business_name:property.legal_business_name || null,
       description:property.description || null, email:property.email || null, phone:property.phone || null, website:property.website || null,
-      country_code:(property.country_code || 'ZA').toUpperCase(), province:property.province || null, city:property.city.trim(),
+      country_code:(property.country_code || 'ZA').toUpperCase(), province:property.province || null, city:(property.city||'').trim(),
       suburb:property.suburb || null, address_line_1:property.address_line_1 || null, address_line_2:property.address_line_2 || null,
       postal_code:property.postal_code || null, latitude:property.latitude===''?null:Number(property.latitude), longitude:property.longitude===''?null:Number(property.longitude),
       check_in_time:property.check_in_time || null, check_out_time:property.check_out_time || null,
@@ -173,10 +175,11 @@ export default function HostListingBuilder({ property: initialProperty, canManag
     };
     const { error: saveError } = await client.from('properties').update(payload).eq('id',property.id);
     if (saveError) { setBusy(false); setError(saveError.message); return; }
-    if (termsAccepted) {
+    if (termsAccepted && !consentRecorded) {
       const user=await client.auth.getUser();
-      const {error:consentError}=await client.from('host_terms_acceptances').upsert({property_id:property.id,user_id:user.data.user.id,terms_version:'2027-01-01',privacy_version:'2027-01-01'},{onConflict:'property_id,user_id,terms_version,privacy_version'});
+      const {error:consentError}=await client.from('host_terms_acceptances').insert({property_id:property.id,user_id:user.data.user.id,terms_version:'2027-01-01',privacy_version:'2027-01-01'});
       if(consentError) {setBusy(false);setError(consentError.message);return;}
+      setConsentRecorded(true);
     }
     setBusy(false);
     setMessage('Property profile and consent details saved.'); await load(); onSaved?.();
@@ -400,7 +403,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
           {area('ACCESSIBILITY INFORMATION',property.accessibility_notes,v=>updateProperty('accessibility_notes',v))}
           {area('GUEST RULES',property.guest_rules,v=>updateProperty('guest_rules',v))}
           {area('CANCELLATION POLICY',property.cancellation_policy,v=>updateProperty('cancellation_policy',v))}
-          <label className="property-checkbox"><input type="checkbox" checked={termsAccepted} disabled={!editable} onChange={e=>setTermsAccepted(e.target.checked)}/> I confirm that I have read and accept the current iSleepRight host terms and privacy notice.</label>
+          <label className="property-checkbox"><input type="checkbox" checked={termsAccepted} disabled={!editable||consentRecorded} onChange={e=>setTermsAccepted(e.target.checked)}/> I confirm that I have read and accept the current iSleepRight host terms and privacy notice.</label>
           <button className="primary-btn" type="submit" disabled={!editable||busy}><Save size={15}/> Save property details and consent</button>
         </form>
         <div className="host-builder-subsection"><h3>Buildings (optional)</h3>
