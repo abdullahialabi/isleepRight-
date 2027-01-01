@@ -364,6 +364,34 @@ $fn$;
 revoke all on function public.assign_property_manager(uuid,text,text,jsonb) from public,anon;
 grant execute on function public.assign_property_manager(uuid,text,text,jsonb) to authenticated;
 
+create or replace function private.revoke_property_member_impl(p_member_id uuid)
+returns boolean language plpgsql security definer set search_path = ''
+as $fn$
+declare member_row public.property_members%rowtype; org_id uuid;
+begin
+ if (select auth.uid()) is null then raise exception 'Authentication required'; end if;
+ select * into member_row from public.property_members where id=p_member_id for update;
+ if not found then raise exception 'Property assignment not found'; end if;
+ select organization_id into org_id from public.properties where id=member_row.property_id;
+ if not private.is_org_member(org_id,'owner') then raise exception 'Only the organisation owner can revoke property access'; end if;
+ update public.property_members set status='removed',updated_at=now() where id=p_member_id;
+ insert into public.audit_events(actor_user_id,action,target_type,target_id,metadata)
+ values((select auth.uid()),'property_member_access_revoked','property_member',p_member_id::text,
+   jsonb_build_object('property_id',member_row.property_id,'user_id',member_row.user_id,'role',member_row.role));
+ return true;
+end;
+$fn$;
+revoke all on function private.revoke_property_member_impl(uuid) from public,anon;
+grant execute on function private.revoke_property_member_impl(uuid) to authenticated;
+
+create or replace function public.revoke_property_member(p_member_id uuid)
+returns boolean language sql security invoker set search_path = ''
+as $fn$
+ select private.revoke_property_member_impl(p_member_id);
+$fn$;
+revoke all on function public.revoke_property_member(uuid) from public,anon;
+grant execute on function public.revoke_property_member(uuid) to authenticated;
+
 create or replace function private.property_listing_checklist(target_property uuid)
 returns jsonb language plpgsql stable security definer set search_path = ''
 as $fn$
