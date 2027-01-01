@@ -260,6 +260,8 @@ grant select on public.property_amenities,public.room_amenities,public.property_
 -- Never expose private host contact, organisation, exact address, coordinates or reviewer data by direct table query.
 revoke select (address_line_1,address_line_2,latitude,longitude,postal_code,email,phone,organization_id,reviewed_at,reviewed_by,verification_note)
 on public.properties from anon;
+revoke select (address_line_1,address_line_2,latitude,longitude,postal_code,email,phone,reviewed_at,reviewed_by,verification_note)
+on public.properties from authenticated;
 
 -- Controlled public projection: exact address and coordinates are returned only when the host opts to show them.
 create or replace view public.public_property_locations with (security_barrier=true) as
@@ -478,6 +480,17 @@ begin
   return jsonb_build_object('items',items,'missing',missing,'complete',jsonb_array_length(missing)=0);
 end;
 $fn$;
+
+create or replace function public.get_partner_properties()
+returns setof public.properties
+language sql stable security definer set search_path = ''
+as $fn$
+ select p.* from public.properties p
+ where (select auth.uid()) is not null and private.can_manage_property(p.id)
+ order by p.created_at desc;
+$fn$;
+revoke all on function public.get_partner_properties() from public,anon;
+grant execute on function public.get_partner_properties() to authenticated;
 
 revoke all on function private.property_listing_checklist(uuid) from public,anon;
 grant execute on function private.property_listing_checklist(uuid) to authenticated;
