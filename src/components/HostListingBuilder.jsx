@@ -4,7 +4,7 @@ import { getSupabaseClient } from '../lib/supabase.js';
 import PropertyInventoryManager from './PropertyInventoryManager.jsx';
 
 const PROPERTY_TYPES = ['hotel','guesthouse','hostel','lodge','apartment','holiday_home','bnb','resort','other'];
-const BED_TYPES = ['single','double','queen','king','bunk','sofa_bed','twin','cot','other'];
+const BED_TYPES = ['single','twin','double','queen','king','bunk','sofa_bed','cot','crib','rollaway','other'];
 const SAFETY_TYPES = ['smoke_alarm','fire_alarm','fire_extinguisher','emergency_exit','first_aid_kit','carbon_monoxide_detector','sprinkler','security_lighting','cctv'];
 const FACILITY_TYPES = ['pool','fireplace','garden','restaurant','bar','parking','laundry','gym','conference','airport_transfer','other'];
 const NEARBY_TYPES = ['restaurant','cafe','shopping_centre','beach','tourist_attraction','hospital','pharmacy','public_transport','airport','university','business_district','nature_reserve','other'];
@@ -47,10 +47,10 @@ export default function HostListingBuilder({ property: initialProperty, canManag
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [preview, setPreview] = useState(false);
-  const [roomForm, setRoomForm] = useState({ name:'', description:'', room_kind:'private', pricing_unit:'room', max_adults:2, max_children:0, room_area:'', area_unit:'sqm', room_length:'', room_width:'', dimension_unit:'m', bathroom_type:'ensuite', bathroom_count:1, accessibility_notes:'', unit_label:'Room 1', bed_type:'queen', bunk_upper:0, bunk_lower:0 });
+  const [roomForm, setRoomForm] = useState({ name:'', description:'', room_kind:'private', pricing_unit:'room', max_adults:2, max_children:0, room_area:'', area_unit:'sqm', room_length:'', room_width:'', dimension_unit:'m', bathroom_type:'ensuite', bathroom_count:1, accessibility_notes:'', gender_policy:'not_applicable', locker_security_notes:'', capacity_override_note:'', unit_label:'Room 1', bed_type:'queen', bed_length_cm:'', bed_width_cm:'', dimensions_approximate:false, bunk_frame_count:0, bunk_upper:0, bunk_lower:0 });
   const [buildingForm, setBuildingForm] = useState({ name:'', floors:'' });
   const [unitForm, setUnitForm] = useState({ room_type_id:'', unit_label:'', building_id:'', floor_label:'', unit_status:'active', notes:'' });
-  const [bedForm, setBedForm] = useState({ room_unit_id:'', bed_type:'single', bunk_position:'not_bunk', label:'' });
+  const [bedForm, setBedForm] = useState({ room_unit_id:'', bed_type:'single', bunk_position:'not_bunk', label:'', bunk_frame_label:'', bed_length_cm:'', bed_width_cm:'', dimensions_approximate:false });
   const [amenityForm, setAmenityForm] = useState({ amenity_id:'', availability_status:'available', notes:'' });
   const [roomAmenityForm, setRoomAmenityForm] = useState({ room_type_id:'', amenity_id:'', availability_status:'available', notes:'' });
   const [facilityForm, setFacilityForm] = useState({ facility_type:'pool', name:'', description:'', rules:'', availability_status:'available', opening_hours:'', location_notes:'' });
@@ -210,13 +210,20 @@ export default function HostListingBuilder({ property: initialProperty, canManag
         p_bathroom_type:roomForm.bathroom_type,
         p_bathroom_count:Number(roomForm.bathroom_count),
         p_accessibility_notes:roomForm.accessibility_notes || null,
+        p_gender_policy:roomForm.gender_policy,
+        p_locker_security_notes:roomForm.locker_security_notes || null,
         p_unit_label:roomForm.unit_label.trim(),
         p_bed_type:roomForm.bed_type,
+        p_capacity_override_note:roomForm.capacity_override_note || null,
+        p_bed_length_cm:roomForm.bed_length_cm?Number(roomForm.bed_length_cm):null,
+        p_bed_width_cm:roomForm.bed_width_cm?Number(roomForm.bed_width_cm):null,
+        p_dimensions_approximate:Boolean(roomForm.dimensions_approximate),
+        p_bunk_frame_count:Number(roomForm.bunk_frame_count),
         p_bunk_upper:Number(roomForm.bunk_upper),
         p_bunk_lower:Number(roomForm.bunk_lower),
       });
       if (roomError) throw roomError;
-      setRoomForm({name:'',description:'',room_kind:'private',pricing_unit:'room',max_adults:2,max_children:0,room_area:'',area_unit:'sqm',room_length:'',room_width:'',dimension_unit:'m',bathroom_type:'ensuite',bathroom_count:1,accessibility_notes:'',unit_label:'Room 1',bed_type:'queen',bunk_upper:0,bunk_lower:0});
+      setRoomForm({name:'',description:'',room_kind:'private',pricing_unit:'room',max_adults:2,max_children:0,room_area:'',area_unit:'sqm',room_length:'',room_width:'',dimension_unit:'m',bathroom_type:'ensuite',bathroom_count:1,accessibility_notes:'',gender_policy:'not_applicable',locker_security_notes:'',capacity_override_note:'',unit_label:'Room 1',bed_type:'queen',bed_length_cm:'',bed_width_cm:'',dimensions_approximate:false,bunk_frame_count:0,bunk_upper:0,bunk_lower:0});
       setMessage('Room type, physical room unit and individual bed records saved atomically.');
       await load();
     } catch(err) { setError(err?.message || 'Room details could not be saved.'); }
@@ -237,14 +244,14 @@ export default function HostListingBuilder({ property: initialProperty, canManag
     setBusy(false);if(e)setError(e.message);else{setUnitForm({room_type_id:'',unit_label:'',building_id:'',floor_label:'',unit_status:'active',notes:''});await load();}
   };
   const addBed = async (unit) => {
-    setBedForm({room_unit_id:unit.id,bed_type:'single',bunk_position:'not_bunk',label:''});
+    setBedForm({room_unit_id:unit.id,bed_type:'single',bunk_position:'not_bunk',label:'',bunk_frame_label:'',bed_length_cm:'',bed_width_cm:'',dimensions_approximate:false});
     setTab('rooms');
     setMessage('Use the Add sleeping place form below to add a bed to this physical unit.');
   };
   const saveBed = async (event) => {
     event.preventDefault(); setBusy(true); setError('');
-    const {error:e}=await client.from('room_beds').insert(bedForm);
-    setBusy(false); if(e) setError(e.message); else {setBedForm({room_unit_id:'',bed_type:'single',bunk_position:'not_bunk',label:''});await load();}
+    const {error:e}=await client.from('room_beds').insert({...bedForm,bed_length_cm:bedForm.bed_length_cm?Number(bedForm.bed_length_cm):null,bed_width_cm:bedForm.bed_width_cm?Number(bedForm.bed_width_cm):null});
+    setBusy(false); if(e) setError(e.message); else {setBedForm({room_unit_id:'',bed_type:'single',bunk_position:'not_bunk',label:'',bunk_frame_label:'',bed_length_cm:'',bed_width_cm:'',dimensions_approximate:false});await load();}
   };
 
   const saveAmenity = async (event, isRoom=false) => {
