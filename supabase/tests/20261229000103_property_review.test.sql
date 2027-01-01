@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(13);
+select plan(14);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -230,6 +230,9 @@ select ok(
   'calendar RPC writes matching inventory and nightly rates'
 );
 
+select public.confirm_property_listing_preview('30000000-0000-4000-8000-000000000020');
+update public.properties set description='Updated guest-facing description.' where id='30000000-0000-4000-8000-000000000020';
+select ok((select previewed_at is null and host_accuracy_confirmed_at is null from public.properties where id='30000000-0000-4000-8000-000000000020'),'editing listing details invalidates the prior preview');
 select public.confirm_property_listing_preview('30000000-0000-4000-8000-000000000020');
 
 select ok(
