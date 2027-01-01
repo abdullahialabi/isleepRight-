@@ -531,6 +531,7 @@ declare
   v_room_count integer;
   v_missing_room_count integer;
   v_bed_capacity integer;
+  v_room public.room_types%rowtype;
 begin
   if (select auth.uid()) is null then raise exception 'Authentication required'; end if;
   if not private.is_verified_user() then raise exception 'A verified email address is required'; end if;
@@ -589,16 +590,16 @@ begin
     raise exception 'Every active room type needs dimensions, bathroom details, a physical room unit and at least one bed';
   end if;
 
-  for p in select * from public.room_types where property_id=p_property_id and is_active loop
+  for v_room in select * from public.room_types where property_id=p_property_id and is_active loop
     select coalesce(sum(case when b.bed_type in ('double','queen','king','sofa_bed') then 2 else 1 end),0)
       into v_bed_capacity
     from public.room_units ru join public.room_beds b on b.room_unit_id=ru.id
-    where ru.room_type_id=p.id and ru.unit_status='active';
-    if p.max_adults+p.max_children>v_bed_capacity then
-      if nullif(trim(coalesce(p.capacity_override_note,'')),'') is null then
-        raise exception 'Room type % allows more guests than its declared beds can accommodate. Add an override reason for reviewer approval.',p.name;
+    where ru.room_type_id=v_room.id and ru.unit_status='active';
+    if v_room.max_adults+v_room.max_children>v_bed_capacity then
+      if nullif(trim(coalesce(v_room.capacity_override_note,'')),'') is null then
+        raise exception 'Room type % allows more guests than its declared beds can accommodate. Add an override reason for reviewer approval.',v_room.name;
       end if;
-      update public.room_types set capacity_override_status='pending' where id=p.id;
+      update public.room_types set capacity_override_status='pending' where id=v_room.id;
     else
       update public.room_types set capacity_override_status='not_required' where id=p.id;
     end if;
