@@ -733,7 +733,8 @@ begin
 
   if not exists (
     select 1 from public.property_media m where m.property_id=p_property_id
-      and m.room_type_id is null and m.is_cover and m.moderation_status<>'rejected'
+      and m.room_type_id is null and m.nearby_place_id is null and m.amenity_id is null and m.is_cover
+      and m.media_category in ('exterior','interior','reception','lounge','view') and m.moderation_status<>'rejected'
   ) then raise exception 'Upload and select a property cover photo'; end if;
 
   if exists (
