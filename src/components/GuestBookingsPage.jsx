@@ -67,8 +67,10 @@ export default function GuestBookingsPage({ session, onBack, onSignIn }) {
           const location = Array.isArray(locationRows) ? locationRows[0] : locationRows;
           return { ...reservation, confirmedLocation: location || null };
         }));
-        if (active) setReservations(rows);
-        setLoading(false);
+        if (active) {
+          setReservations(rows);
+          setLoading(false);
+        }
       });
 
     return () => { active = false; };
