@@ -315,6 +315,7 @@ begin
  if org_id is null then raise exception 'Property not found'; end if;
  if not private.is_org_member(org_id,'owner') then raise exception 'Only the organisation owner can assign property managers'; end if;
  if p_role not in ('manager','staff') then raise exception 'Role must be manager or staff'; end if;
+ if p_role='staff' then p_permissions:=coalesce(p_permissions,'{}'::jsonb) || jsonb_build_object('listing_manage',false,'inventory_manage',false); end if;
  select id into target_user from auth.users where lower(email)=lower(trim(p_email));
  if target_user is null then raise exception 'This email does not have an iSleepRight account yet. Ask the person to register first.'; end if;
  insert into public.organization_memberships(organization_id,user_id,role,status,invited_by)
