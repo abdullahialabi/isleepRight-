@@ -3,7 +3,7 @@ import { ArrowLeft, Building2, CheckCircle2, Eye, FileText, ImagePlus, MapPin, P
 import { getSupabaseClient } from '../lib/supabase.js';
 import PropertyInventoryManager from './PropertyInventoryManager.jsx';
 
-const PROPERTY_TYPES = ['hotel','guesthouse','hostel','lodge','apartment','holiday_home','bnb','resort','other'];
+const PROPERTY_TYPES = ['hotel','guesthouse','backpacker','hostel','lodge','apartment','holiday_home','bnb','resort','other'];
 const BED_TYPES = ['single','twin','double','queen','king','bunk','sofa_bed','cot','crib','rollaway','other'];
 const SAFETY_TYPES = ['smoke_alarm','fire_alarm','fire_extinguisher','emergency_exit','first_aid_kit','carbon_monoxide_detector','sprinkler','security_lighting','cctv'];
 const FACILITY_TYPES = ['pool','fireplace','garden','restaurant','bar','parking','laundry','gym','conference','airport_transfer','other'];
@@ -144,7 +144,9 @@ export default function HostListingBuilder({ property: initialProperty, canManag
     const today=new Date().toISOString().slice(0,10);
     const ratesReady=rates.some(rate=>rate.is_active && nightlyRates.some(nr=>nr.rate_plan_id===rate.id && nr.stay_date>=today && inventory.some(inv=>inv.room_type_id===rate.room_type_id && inv.stay_date===nr.stay_date && inv.quantity_total>inv.quantity_reserved)));
     return [
-      ['Property identity and full address',address],
+      ['Property identity, full address and guest description',address],
+      ['Operational policies and payment methods',Boolean(property?.smoking_policy&&property?.pets_policy&&property?.children_policy&&property?.parking_policy&&(property?.payment_methods||[]).length)],
+      ['Emergency and guest support contacts',Boolean((property?.emergency_contact_phone||property?.onsite_contact_phone)&&(property?.guest_support_email||property?.guest_support_phone))],
       ['Host terms and privacy notice accepted',termsAccepted],
       ['Host identity and ownership / authority evidence',identity && authority],
       ['Room types, physical units, beds and dimensions',hasRoomDetails],
@@ -172,6 +174,13 @@ export default function HostListingBuilder({ property: initialProperty, canManag
       postal_code:property.postal_code || null, latitude:property.latitude===''?null:Number(property.latitude), longitude:property.longitude===''?null:Number(property.longitude),
       check_in_time:property.check_in_time || null, check_out_time:property.check_out_time || null,
       operating_status:property.operating_status || 'operating', accessibility_notes:property.accessibility_notes || null,
+      short_summary:property.short_summary || null,target_guest_types:property.target_guest_types || [],languages_spoken:property.languages_spoken || [],landmark:property.landmark || null,
+      hide_exact_address_until_booking:Boolean(property.hide_exact_address_until_booking),reception_hours:property.reception_hours || null,quiet_hours:property.quiet_hours || null,
+      minimum_guest_age:property.minimum_guest_age===''?null:(property.minimum_guest_age==null?null:Number(property.minimum_guest_age)),
+      smoking_policy:property.smoking_policy || null,pets_policy:property.pets_policy || null,children_policy:property.children_policy || null,parking_policy:property.parking_policy || null,
+      payment_methods:property.payment_methods || [],emergency_contact_name:property.emergency_contact_name || null,emergency_contact_phone:property.emergency_contact_phone || null,
+      onsite_contact_name:property.onsite_contact_name || null,onsite_contact_phone:property.onsite_contact_phone || null,
+      guest_support_email:property.guest_support_email || null,guest_support_phone:property.guest_support_phone || null,host_emergency_instructions:property.host_emergency_instructions || null,
       guest_rules:property.guest_rules || null, cancellation_policy:property.cancellation_policy || null,
       amenities_none_confirmed:Boolean(property.amenities_none_confirmed), facilities_none_confirmed:Boolean(property.facilities_none_confirmed),
       safety_none_confirmed:Boolean(property.safety_none_confirmed), nearby_none_confirmed:Boolean(property.nearby_none_confirmed),
@@ -400,6 +409,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
             {field('CITY / TOWN',property.city,v=>updateProperty('city',v),{required:true})}
             {field('SUBURB / AREA',property.suburb,v=>updateProperty('suburb',v),{required:true})}
             {field('POSTAL CODE',property.postal_code,v=>updateProperty('postal_code',v))}
+            {field('LANDMARK / DIRECTIONS',property.landmark,v=>updateProperty('landmark',v))}
           </div>
           {field('STREET ADDRESS',property.address_line_1,v=>updateProperty('address_line_1',v),{required:true})}
           {field('ADDRESS LINE 2',property.address_line_2,v=>updateProperty('address_line_2',v))}
@@ -410,9 +420,20 @@ export default function HostListingBuilder({ property: initialProperty, canManag
             {field('CHECK-OUT TIME',property.check_out_time,v=>updateProperty('check_out_time',v),{type:'time',required:true})}
           </div>
           {select('OPERATING STATUS',property.operating_status,v=>updateProperty('operating_status',v),[{value:'operating',label:'Operating'},{value:'temporarily_closed',label:'Temporarily closed'},{value:'seasonal',label:'Seasonal'},{value:'coming_soon',label:'Coming soon'}])}
-          {area('ACCESSIBILITY INFORMATION',property.accessibility_notes,v=>updateProperty('accessibility_notes',v))}
+          <label className="property-checkbox"><input type="checkbox" checked={Boolean(property.hide_exact_address_until_booking)} onChange={e=>updateProperty('hide_exact_address_until_booking',e.target.checked)}/> Hide the exact street address from guests until booking (show area only).</label>
+          <h3>Operations and guest policies</h3>
+          <div className="partner-form-grid">{field('RECEPTION HOURS',property.reception_hours,v=>updateProperty('reception_hours',v))}{field('QUIET HOURS',property.quiet_hours,v=>updateProperty('quiet_hours',v))}{field('MINIMUM GUEST AGE',property.minimum_guest_age,v=>updateProperty('minimum_guest_age',v),{type:'number',min:0,max:100})}</div>
+          {field('SMOKING POLICY',property.smoking_policy,v=>updateProperty('smoking_policy',v),{required:true,placeholder:'e.g. Non-smoking indoors; designated outdoor area'})}
+          {field('PETS POLICY',property.pets_policy,v=>updateProperty('pets_policy',v),{required:true,placeholder:'e.g. No pets / pets by prior approval'})}
+          {field('CHILDREN POLICY',property.children_policy,v=>updateProperty('children_policy',v),{required:true,placeholder:'e.g. Children welcome; cot on request'})}
+          {field('PARKING POLICY',property.parking_policy,v=>updateProperty('parking_policy',v),{required:true,placeholder:'e.g. Free secure parking / no parking'})}
+          {field('PAYMENT METHODS (COMMA-SEPARATED)',(property.payment_methods||[]).join(', '),v=>updateProperty('payment_methods',v.split(',').map(x=>x.trim()).filter(Boolean)),{required:true})}
           {area('GUEST RULES',property.guest_rules,v=>updateProperty('guest_rules',v))}
           {area('CANCELLATION POLICY',property.cancellation_policy,v=>updateProperty('cancellation_policy',v))}
+          {area('PROPERTY ACCESSIBILITY INFORMATION',property.accessibility_notes,v=>updateProperty('accessibility_notes',v))}
+          <h3>Emergency and guest support contacts</h3>
+          <div className="partner-form-grid">{field('EMERGENCY CONTACT NAME',property.emergency_contact_name,v=>updateProperty('emergency_contact_name',v))}{field('EMERGENCY CONTACT PHONE',property.emergency_contact_phone,v=>updateProperty('emergency_contact_phone',v))}{field('ON-SITE CONTACT NAME',property.onsite_contact_name,v=>updateProperty('onsite_contact_name',v))}{field('ON-SITE CONTACT PHONE',property.onsite_contact_phone,v=>updateProperty('onsite_contact_phone',v))}{field('GUEST SUPPORT EMAIL',property.guest_support_email,v=>updateProperty('guest_support_email',v),{type:'email'})}{field('GUEST SUPPORT PHONE',property.guest_support_phone,v=>updateProperty('guest_support_phone',v))}</div>
+          {area('EMERGENCY INSTRUCTIONS FOR GUESTS',property.host_emergency_instructions,v=>updateProperty('host_emergency_instructions',v))}
           <label className="property-checkbox"><input type="checkbox" checked={termsAccepted} disabled={!editable||consentRecorded} onChange={e=>setTermsAccepted(e.target.checked)}/> I confirm that I have read and accept the current iSleepRight host terms and privacy notice.</label>
           <button className="primary-btn" type="submit" disabled={!editable||busy}><Save size={15}/> Save property details and consent</button>
         </form>
@@ -422,7 +443,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
         </div>
         <div className="host-builder-subsection"><h3>Host identity and authority documents</h3><p className="muted">Documents are stored in a private bucket. Only authorised owners/managers and the verification team can access them.</p>
           <form className="property-mini-form" onSubmit={uploadDocument}>
-            {select('DOCUMENT TYPE',docForm.document_type,v=>setDocForm(s=>({...s,document_type:v})),[{value:'identity_document',label:'Host identity document'},{value:'ownership_proof',label:'Proof of property ownership'},{value:'management_authority',label:'Management authorisation'},{value:'business_registration',label:'Business registration'}])}
+            {select('DOCUMENT TYPE',docForm.document_type,v=>setDocForm(s=>({...s,document_type:v})),[{value:'identity_document',label:'Host identity document'},{value:'ownership_proof',label:'Proof of property ownership'},{value:'management_authority',label:'Management authorisation'},{value:'business_registration',label:'Business registration'},{value:'address_evidence',label:'Property address evidence'}])}
             <label className="auth-input"><span>CHOOSE DOCUMENT (PDF, JPG OR PNG)</span><input type="file" accept=".pdf,image/jpeg,image/png" onChange={e=>setDocForm(s=>({...s,file:e.target.files?.[0]||null}))} required/></label>
             <button className="primary-btn" disabled={!editable||busy||!docForm.file}><UploadCloud size={15}/> Upload private document</button>
           </form>
