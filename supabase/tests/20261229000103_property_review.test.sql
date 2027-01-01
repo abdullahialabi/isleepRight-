@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(13);
+select plan(15);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -251,6 +251,24 @@ select ok(
    from public.properties where id = '30000000-0000-4000-8000-000000000020'),
   'approved property is published with an audit-linked reviewer'
 );
+
+reset role;
+select is(
+  (select count(*)::integer from public.search_available_properties('2027-01-20','2027-01-22',2,0,'Cape Town')
+   where property_id='30000000-0000-4000-8000-000000000020'),
+  1,
+  'operating and approved property is returned by live availability search'
+);
+update public.properties set operating_status='temporarily_closed'
+where id='30000000-0000-4000-8000-000000000020';
+select is(
+  (select count(*)::integer from public.search_available_properties('2027-01-20','2027-01-22',2,0,'Cape Town')
+   where property_id='30000000-0000-4000-8000-000000000020'),
+  0,
+  'temporarily closed property is excluded from live availability search'
+);
+update public.properties set operating_status='operating'
+where id='30000000-0000-4000-8000-000000000020';
 
 reset role;
 select set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000002', true);
