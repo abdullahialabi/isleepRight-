@@ -129,7 +129,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
     );
     const identity = documents.some(doc => doc.document_type==='identity_document' && ['pending','approved'].includes(doc.review_status));
     const authority = documents.some(doc => ['ownership_proof','management_authority','business_registration'].includes(doc.document_type) && ['pending','approved'].includes(doc.review_status));
-    const address = Boolean(property?.name && property?.property_type && property?.province && property?.city && property?.suburb && property?.address_line_1 && property?.latitude!=null && property?.longitude!=null && property?.check_in_time && property?.check_out_time && property?.guest_rules && property?.cancellation_policy);
+    const address = Boolean(property?.name && property?.property_type && (property?.property_type!=='other'||property?.other_property_type) && property?.description?.trim() && (property?.email||property?.phone) && property?.province && property?.city && property?.suburb && property?.address_line_1 && property?.latitude!=null && property?.longitude!=null && property?.check_in_time && property?.check_out_time && property?.guest_rules && property?.cancellation_policy);
     const propertyAmenitiesReady=propertyAmenities.some(item=>item.availability_status!=='not_confirmed') || property?.amenities_none_confirmed;
     const roomAmenitiesReady=rooms.length>0 && rooms.every(room=>roomAmenities.some(item=>item.room_type_id===room.id && item.availability_status!=='not_confirmed') || property?.amenities_none_confirmed);
     const safetyReady=(safety.length>0 && safety.every(item=>item.availability_status!=='not_confirmed')) || property?.safety_none_confirmed;
