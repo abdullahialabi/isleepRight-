@@ -84,6 +84,16 @@ begin
 end;
 $constraint$;
 
+do $constraint$
+begin
+  if not exists (select 1 from pg_constraint where conname='room_types_gender_policy_matches_kind') then
+    alter table public.room_types add constraint room_types_gender_policy_matches_kind
+      check ((room_kind='private' and gender_policy='not_applicable')
+        or (room_kind='dormitory' and gender_policy in ('mixed','female_only','male_only')));
+  end if;
+end;
+$constraint$;
+
 create table if not exists public.host_terms_acceptances (
   id uuid primary key default gen_random_uuid(),
   property_id uuid not null references public.properties(id) on delete cascade,
