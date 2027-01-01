@@ -301,7 +301,7 @@ select is(
 update public.properties set operating_status='temporarily_closed'
 where id='30000000-0000-4000-8000-000000000020';
 select is(
-  (select count(*)::integer from public.search_available_properties('2027-01-20','2027-01-22',2,0,'Cape Town')
+  (select count(*)::integer from public.search_available_properties('2027-01-20'::date,'2027-01-22'::date,2::smallint,0::smallint,'Cape Town'::text)
    where property_id='30000000-0000-4000-8000-000000000020'),
   0,
   'temporarily closed property is excluded from live availability search'
