@@ -69,7 +69,7 @@ export function LivePropertyPage({ property, checkIn, checkOut, guests, onBack, 
       setDetailsLoading(true); setDetailsError('');
       try {
         const [locationResult, propertyResult, mediaResult, propertyAmenities, roomAmenities, facilityResult, safetyResult, nearbyResult] = await Promise.all([
-          client.from('public_property_locations').select('suburb,city,province,address_line_1,address_line_2,postal_code,latitude,longitude,hide_exact_address').eq('property_id',property.property_id).maybeSingle(),
+          client.rpc('get_public_property_location',{p_property_id:property.property_id}).maybeSingle(),
           client.from('properties').select('short_summary,check_in_time,check_out_time,reception_hours,quiet_hours,age_restrictions,smoking_policy,pets_policy,children_policy,parking_details').eq('id',property.property_id).maybeSingle(),
           client.from('property_media').select('id,storage_path,category,caption,alt_text,is_cover,sort_order').eq('property_id',property.property_id).eq('moderation_status','approved').order('sort_order'),
           client.from('property_amenities').select('amenity_catalog(display_name,category)').eq('property_id',property.property_id).eq('availability_status','available'),
