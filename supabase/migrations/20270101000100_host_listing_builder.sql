@@ -524,6 +524,85 @@ $fn$;
 revoke all on function public.review_property_listing(uuid,text,text) from public,anon;
 grant execute on function public.review_property_listing(uuid,text,text) to authenticated;
 
+-- Do not surface temporarily closed or not-yet-open properties in live availability search.
+create or replace function public.search_available_properties(
+  p_check_in date,
+  p_check_out date,
+  p_adults smallint,
+  p_children smallint default 0,
+  p_city text default null
+)
+returns table(
+  property_id uuid,
+  property_name text,
+  slug text,
+  property_type text,
+  city text,
+  province text,
+  description text,
+  room_type_id uuid,
+  room_type_name text,
+  rate_plan_id uuid,
+  rate_plan_name text,
+  currency character,
+  total_amount numeric,
+  available_rooms integer
+)
+language plpgsql stable security definer set search_path = ''
+as $function$
+declare
+  v_nights integer;
+begin
+  if p_check_in is null or p_check_out is null or p_check_in < current_date or p_check_out <= p_check_in then
+    raise exception 'Invalid stay dates';
+  end if;
+  if p_adults is null or p_adults < 1 or p_children is null or p_children < 0 then
+    raise exception 'Invalid guest count';
+  end if;
+  v_nights := p_check_out - p_check_in;
+  if v_nights > 180 or p_adults > 20 or p_children > 20 then
+    raise exception 'Stay length or guest count exceeds the search limits';
+  end if;
+  if length(coalesce(p_city,'')) > 120 then raise exception 'Destination query is too long'; end if;
+
+  return query
+  with stay_dates as (
+    select d::date as stay_date
+    from generate_series(p_check_in::timestamp,(p_check_out-1)::timestamp,interval '1 day') as dates(d)
+  ),
+  matching_nights as (
+    select p.id as property_id,p.name as property_name,p.slug,p.property_type,p.city,p.province,p.description,
+      rt.id as room_type_id,rt.name as room_type_name,rp.id as rate_plan_id,rp.name as rate_plan_name,
+      rp.currency,nr.stay_date,nr.amount,inv.quantity_total-inv.quantity_reserved as available_rooms,
+      inv.closed_to_arrival,inv.min_nights,inv.max_nights
+    from public.properties p
+    join public.room_types rt on rt.property_id=p.id and rt.is_active
+    join public.rate_plans rp on rp.property_id=p.id and rp.room_type_id=rt.id and rp.is_active
+    join stay_dates sd on true
+    join public.nightly_rates nr on nr.rate_plan_id=rp.id and nr.stay_date=sd.stay_date
+    join public.inventory_days inv on inv.room_type_id=rt.id and inv.stay_date=sd.stay_date
+    where p.status='active' and p.is_published and p.operating_status='operating'
+      and rt.max_adults>=p_adults and rt.max_children>=p_children
+      and (nullif(trim(coalesce(p_city,'')),'') is null or p.city ilike '%'||trim(p_city)||'%' or coalesce(p.province,'') ilike '%'||trim(p_city)||'%' or p.name ilike '%'||trim(p_city)||'%')
+      and not exists(select 1 from public.inventory_days departure_day where departure_day.room_type_id=rt.id and departure_day.stay_date=p_check_out and departure_day.closed_to_departure)
+  )
+  select mn.property_id,mn.property_name,mn.slug,mn.property_type,mn.city,mn.province,mn.description,
+    mn.room_type_id,mn.room_type_name,mn.rate_plan_id,mn.rate_plan_name,mn.currency,
+    sum(mn.amount)::numeric,min(mn.available_rooms)::integer
+  from matching_nights mn
+  group by mn.property_id,mn.property_name,mn.slug,mn.property_type,mn.city,mn.province,mn.description,
+    mn.room_type_id,mn.room_type_name,mn.rate_plan_id,mn.rate_plan_name,mn.currency
+  having count(distinct mn.stay_date)=v_nights
+    and min(mn.available_rooms)>0
+    and not bool_or(mn.closed_to_arrival and mn.stay_date=p_check_in)
+    and max(case when mn.stay_date=p_check_in then mn.min_nights end)<=v_nights
+    and (max(case when mn.stay_date=p_check_in then mn.max_nights end) is null
+      or max(case when mn.stay_date=p_check_in then mn.max_nights end)>=v_nights)
+  order by total_amount asc,mn.property_name asc
+  limit 100;
+end;
+$function$;
+
 -- Storage objects are governed by RLS; provision both buckets as PRIVATE through the Storage API.
 create policy "property evidence upload by assigned owner" on storage.objects for insert to authenticated
 with check (bucket_id='property-evidence' and exists (
