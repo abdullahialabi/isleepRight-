@@ -99,6 +99,15 @@ values (
   2,
   0
 );
+insert into public.property_members (property_id,user_id,role,permissions,status,assigned_by)
+values (
+  '30000000-0000-4000-8000-000000000020',
+  '30000000-0000-4000-8000-000000000003',
+  'staff',
+  '{"listing_manage":false,"inventory_manage":false,"reservations_manage":true,"guest_contact":true}'::jsonb,
+  'active',
+  '30000000-0000-4000-8000-000000000002'
+);
 
 insert into public.rate_plans (id, property_id, room_type_id, name, currency)
 values (
@@ -255,7 +264,7 @@ select ok(
 
 reset role;
 select is(
-  (select count(*)::integer from public.search_available_properties('2027-01-20','2027-01-22',2,0,'Cape Town')
+  (select count(*)::integer from public.search_available_properties('2027-01-20'::date,'2027-01-22'::date,2::smallint,0::smallint,'Cape Town'::text)
    where property_id='30000000-0000-4000-8000-000000000020'),
   1,
   'operating and approved property is returned by live availability search'
