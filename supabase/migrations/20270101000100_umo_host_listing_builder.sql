@@ -60,6 +60,7 @@ create table if not exists public.room_units (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (room_type_id, unit_label),
+  foreign key (building_id, property_id) references public.property_buildings(id, property_id) on delete set null,
   foreign key (room_type_id, property_id) references public.room_types(id, property_id) on delete cascade
 );
 create index if not exists room_units_property_idx on public.room_units(property_id, room_type_id);
@@ -415,8 +416,11 @@ begin
     select count(*) into v_media_count from public.property_media
     where property_id=p_property_id and moderation_status='pending';
     if v_doc_count=0 and not exists (
-      select 1 from public.host_verification_documents where property_id=p_property_id and review_status='approved'
-    ) then raise exception 'Review host identity and authority documents before approval'; end if;
+      select 1 from public.host_verification_documents where property_id=p_property_id and review_status='approved' and document_type='identity_document'
+    ) then raise exception 'An approved host identity document is required'; end if;
+    if v_doc_count=0 and not exists (
+      select 1 from public.host_verification_documents where property_id=p_property_id and review_status='approved' and document_type in ('ownership_proof','management_authority','business_registration')
+    ) then raise exception 'Approved ownership or management authority evidence is required'; end if;
     if v_media_count=0 and not exists (
       select 1 from public.property_media where property_id=p_property_id and moderation_status='approved'
     ) then raise exception 'Review listing photos before approval'; end if;
@@ -621,7 +625,7 @@ create policy property_media_objects_delete on storage.objects for delete to aut
     and private.is_verified_user());
 
 create policy host_verification_objects_select on storage.objects for select to authenticated
-  using (bucket_id='host-verification' and private.can_access_property_storage_object(name,false));
+  using (bucket_id='host-verification' and private.can_access_property_storage_object(name,true));
 create policy host_verification_objects_insert on storage.objects for insert to authenticated
   with check (bucket_id='host-verification' and private.can_access_property_storage_object(name,true)
     and private.is_verified_user());
