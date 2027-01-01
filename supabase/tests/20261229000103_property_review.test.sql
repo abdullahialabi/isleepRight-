@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(19);
+select plan(20);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -44,6 +44,18 @@ values
     '{"display_name":"Property Staff"}'::jsonb,
     now(),
     now()
+  ),
+  (
+    '30000000-0000-4000-8000-000000000004',
+    'authenticated',
+    'authenticated',
+    'inventory-manager@example.test',
+    '',
+    now(),
+    '{"provider":"email","providers":["email"]}'::jsonb,
+    '{"display_name":"Inventory Manager"}'::jsonb,
+    now(),
+    now()
   );
 
 insert into public.administrator_invitations (
@@ -66,7 +78,8 @@ values (
 insert into public.organization_memberships (organization_id, user_id, role, status)
 values
   ('30000000-0000-4000-8000-000000000010', '30000000-0000-4000-8000-000000000002', 'owner', 'active'),
-  ('30000000-0000-4000-8000-000000000010', '30000000-0000-4000-8000-000000000003', 'staff', 'active');
+  ('30000000-0000-4000-8000-000000000010', '30000000-0000-4000-8000-000000000003', 'staff', 'active'),
+  ('30000000-0000-4000-8000-000000000010', '30000000-0000-4000-8000-000000000004', 'manager', 'active');
 
 insert into public.properties (
   id, organization_id, name, slug, property_type, city, address_line_1, latitude, longitude, facilities_confirmed_none, nearby_places_confirmed_none, safety_information_confirmed, legal_business_name, host_terms_accepted_at, host_privacy_accepted_at, status, is_published
@@ -89,6 +102,16 @@ values (
   now(),
   'draft',
   false
+);
+
+insert into public.property_members (property_id,user_id,role,permissions,status,assigned_by)
+values (
+  '30000000-0000-4000-8000-000000000020',
+  '30000000-0000-4000-8000-000000000004',
+  'manager',
+  '{"listing_manage":false,"inventory_manage":true,"reservations_manage":true,"guest_contact":true}'::jsonb,
+  'active',
+  '30000000-0000-4000-8000-000000000002'
 );
 
 insert into public.room_types (id, property_id, name, max_adults, max_children)
@@ -320,6 +343,21 @@ select is(
   1,
   'property owner can update availability and rates after publication'
 );
+
+reset role;
+select set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000004',true);
+select set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000004","role":"authenticated","aal":"aal1"}',true);
+set local role authenticated;
+select is(
+  public.upsert_property_calendar('30000000-0000-4000-8000-000000000040','2027-01-25','2027-01-26',2,1250),
+  2,
+  'inventory-only manager can update rates and availability without listing-edit permission'
+);
+
+reset role;
+select set_config('request.jwt.claim.sub','30000000-0000-4000-8000-000000000002',true);
+select set_config('request.jwt.claims','{"sub":"30000000-0000-4000-8000-000000000002","role":"authenticated","aal":"aal1"}',true);
+set local role authenticated;
 
 update public.properties set name = 'Unreviewed name change'
 where id = '30000000-0000-4000-8000-000000000020';
