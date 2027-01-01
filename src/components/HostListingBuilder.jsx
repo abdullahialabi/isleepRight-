@@ -126,7 +126,6 @@ export default function HostListingBuilder({ property: initialProperty, canManag
     const hasRoomDetails = rooms.length > 0 && rooms.every(room =>
       Number(room.room_area)>0 && Number(room.room_length)>0 && Number(room.room_width)>0 && room.bathroom_type && units.some(unit => unit.room_type_id===room.id) && units.filter(unit => unit.room_type_id===room.id).every(unit => beds.some(bed => bed.room_unit_id===unit.id))
     );
-    const hasRoomPhotos = rooms.length > 0 && rooms.every(room => media.some(item => item.room_type_id===room.id && item.moderation_status!=='rejected'));
     const identity = documents.some(doc => doc.document_type==='identity_document' && ['pending','approved'].includes(doc.review_status));
     const authority = documents.some(doc => ['ownership_proof','management_authority','business_registration'].includes(doc.document_type) && ['pending','approved'].includes(doc.review_status));
     const address = Boolean(property?.name && property?.property_type && property?.province && property?.city && property?.suburb && property?.address_line_1 && property?.latitude!=null && property?.longitude!=null && property?.check_in_time && property?.check_out_time && property?.guest_rules && property?.cancellation_policy);
