@@ -180,7 +180,7 @@ select throws_ok(
     1300
   )$sql$,
   'P0001',
-  'Property manager access is required',
+  'Inventory manager access is required',
   'staff cannot use the partner calendar update RPC'
 );
 
