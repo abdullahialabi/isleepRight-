@@ -37,13 +37,14 @@ export default function HostListingBuilder({ property: initialProperty, canManag
   const [rates, setRates] = useState([]);
   const [signedMedia, setSignedMedia] = useState({});
   const [signedDocs, setSignedDocs] = useState({});
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [tab, setTab] = useState('property');
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [preview, setPreview] = useState(false);
-  const [roomForm, setRoomForm] = useState({ name:'', description:'', room_kind:'private', pricing_unit:'room', max_adults:2, max_children:0, room_area:'', area_unit:'sqm', bathroom_type:'ensuite', bathroom_count:1, accessibility_notes:'', unit_label:'Room 1', bed_type:'queen', bunk_upper:0, bunk_lower:0 });
+  const [roomForm, setRoomForm] = useState({ name:'', description:'', room_kind:'private', pricing_unit:'room', max_adults:2, max_children:0, room_area:'', area_unit:'sqm', room_length:'', room_width:'', dimension_unit:'m', bathroom_type:'ensuite', bathroom_count:1, accessibility_notes:'', unit_label:'Room 1', bed_type:'queen', bunk_upper:0, bunk_lower:0 });
   const [buildingForm, setBuildingForm] = useState({ name:'', floors:'' });
   const [bedForm, setBedForm] = useState({ room_unit_id:'', bed_type:'single', bunk_position:'not_bunk', label:'' });
   const [amenityForm, setAmenityForm] = useState({ amenity_id:'', availability_status:'available', notes:'' });
@@ -76,13 +77,16 @@ export default function HostListingBuilder({ property: initialProperty, canManag
         client.from('nearby_places').select('*').eq('property_id',id).order('created_at'),
         client.from('rate_plans').select('id,room_type_id,name,is_active').eq('property_id',id),
         client.from('room_amenities').select('*'),
+        client.from('host_terms_acceptances').select('id,terms_version,privacy_version').eq('property_id',id),
       ]);
       const failed = results.find(result => result.error);
       if (failed) throw failed.error;
-      const [p,r,b,u,c,pa,f,s,m,d,n,rp,ra] = results.map(result => result.data || []);
+      const [p,r,b,u,c,pa,f,s,m,d,n,rp,ra,consents] = results.map(result => result.data || []);
       setProperty(p); setRooms(r); setBuildings(b); setUnits(u); setCatalog(c);
       setPropertyAmenities(pa); setFacilities(f); setSafety(s); setMedia(m); setDocuments(d); setNearby(n); setRates(rp);
       setRoomAmenities(ra.filter(item => r.some(room => room.id === item.room_type_id)));
+      const currentUser = await client.auth.getUser();
+      setTermsAccepted((consents||[]).some(item => item.terms_version==='2027-01-01' && item.privacy_version==='2027-01-01' && currentUser.data.user?.id));
       const unitIds = u.map(item => item.id);
       if (unitIds.length) {
         const { data: bedRows, error: bedError } = await client.from('room_beds').select('*').in('room_unit_id',unitIds).order('created_at');
@@ -111,7 +115,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
 
   const checklist = useMemo(() => {
     const hasRoomDetails = rooms.length > 0 && rooms.every(room =>
-      Number(room.room_area)>0 && room.bathroom_type && units.some(unit => unit.room_type_id===room.id && beds.some(bed => bed.room_unit_id===unit.id))
+      Number(room.room_area)>0 && Number(room.room_length)>0 && Number(room.room_width)>0 && room.bathroom_type && units.some(unit => unit.room_type_id===room.id && beds.some(bed => bed.room_unit_id===unit.id))
     );
     const hasRoomPhotos = rooms.length > 0 && rooms.every(room => media.some(item => item.room_type_id===room.id && item.moderation_status!=='rejected'));
     const identity = documents.some(doc => doc.document_type==='identity_document');
@@ -119,6 +123,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
     const address = Boolean(property?.name && property?.property_type && property?.province && property?.city && property?.suburb && property?.address_line_1 && property?.latitude!=null && property?.longitude!=null && property?.check_in_time && property?.check_out_time && property?.guest_rules && property?.cancellation_policy);
     return [
       ['Property identity and full address',address],
+      ['Host terms and privacy notice accepted',termsAccepted],
       ['Host identity and ownership / authority evidence',identity && authority],
       ['Room types, physical units, beds and dimensions',hasRoomDetails],
       ['Room amenities and bathroom details',rooms.length>0 && rooms.every(room=>room.bathroom_type) && (roomAmenities.length>0 || property?.amenities_none_confirmed)],
@@ -129,7 +134,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
       ['Rates and availability configured',rates.some(rate=>rate.is_active)],
       ['Guest preview reviewed and accuracy confirmed',Boolean(property?.previewed_at && property?.host_accuracy_confirmed_at)],
     ];
-  },[property,rooms,units,beds,media,documents,roomAmenities,safety,facilities,nearby,rates]);
+  },[property,rooms,units,beds,media,documents,roomAmenities,safety,facilities,nearby,rates,termsAccepted]);
   const completion = checklist.filter(item=>item[1]).length;
 
   const saveProfile = async (event) => {
@@ -149,9 +154,14 @@ export default function HostListingBuilder({ property: initialProperty, canManag
       safety_none_confirmed:Boolean(property.safety_none_confirmed), nearby_none_confirmed:Boolean(property.nearby_none_confirmed),
     };
     const { error: saveError } = await client.from('properties').update(payload).eq('id',property.id);
+    if (saveError) { setBusy(false); setError(saveError.message); return; }
+    if (termsAccepted) {
+      const user=await client.auth.getUser();
+      const {error:consentError}=await client.from('host_terms_acceptances').upsert({property_id:property.id,user_id:user.data.user.id,terms_version:'2027-01-01',privacy_version:'2027-01-01'},{onConflict:'property_id,user_id,terms_version,privacy_version'});
+      if(consentError) {setBusy(false);setError(consentError.message);return;}
+    }
     setBusy(false);
-    if (saveError) setError(saveError.message);
-    else { setMessage('Property profile saved.'); await load(); onSaved?.(); }
+    setMessage('Property profile and consent details saved.'); await load(); onSaved?.();
   };
 
   const addBuilding = async (event) => {
@@ -167,7 +177,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
         property_id:property.id,name:roomForm.name.trim(),description:roomForm.description || null,
         room_kind:roomForm.room_kind,pricing_unit:roomForm.pricing_unit,inventory_unit:roomForm.pricing_unit,
         max_adults:Number(roomForm.max_adults),max_children:Number(roomForm.max_children),
-        room_area:Number(roomForm.room_area),area_unit:roomForm.area_unit,bathroom_type:roomForm.bathroom_type,
+        room_area:Number(roomForm.room_area),area_unit:roomForm.area_unit,room_length:Number(roomForm.room_length),room_width:Number(roomForm.room_width),dimension_unit:roomForm.dimension_unit,bathroom_type:roomForm.bathroom_type,
         bathroom_count:Number(roomForm.bathroom_count),accessibility_notes:roomForm.accessibility_notes || null,
         bed_configuration:roomForm.bed_type==='bunk' ? 'Bunk beds' : roomForm.bed_type,
       }).select('*').single();
@@ -184,7 +194,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
       if (!bedRows.length) throw new Error('Add at least one upper or lower bunk sleeping place.');
       const { error: bedError } = await client.from('room_beds').insert(bedRows);
       if (bedError) throw bedError;
-      setRoomForm({name:'',description:'',room_kind:'private',pricing_unit:'room',max_adults:2,max_children:0,room_area:'',area_unit:'sqm',bathroom_type:'ensuite',bathroom_count:1,accessibility_notes:'',unit_label:'Room 1',bed_type:'queen',bunk_upper:0,bunk_lower:0});
+      setRoomForm({name:'',description:'',room_kind:'private',pricing_unit:'room',max_adults:2,max_children:0,room_area:'',area_unit:'sqm',room_length:'',room_width:'',dimension_unit:'m',bathroom_type:'ensuite',bathroom_count:1,accessibility_notes:'',unit_label:'Room 1',bed_type:'queen',bunk_upper:0,bunk_lower:0});
       setMessage('Room type, physical unit and bed records saved separately.');
       await load();
     } catch(err) { setError(err?.message || 'Room details could not be saved.'); }
@@ -287,6 +297,15 @@ export default function HostListingBuilder({ property: initialProperty, canManag
     if(!e) await client.storage.from('property-media').remove([item.storage_path]);
     setBusy(false); if(e) setError(e.message); else await load();
   };
+  const moveMedia = async (item,direction) => {
+    const sorted=[...media].sort((a,b)=>a.sort_order-b.sort_order);
+    const index=sorted.findIndex(row=>row.id===item.id); const target=sorted[index+direction];
+    if(!target)return;
+    setBusy(true);
+    const first=await client.from('property_media').update({sort_order:target.sort_order}).eq('id',item.id);
+    const second=first.error?{error:first.error}:await client.from('property_media').update({sort_order:item.sort_order}).eq('id',target.id);
+    setBusy(false);if(second.error)setError(second.error.message);else await load();
+  };
   const removeNearby = async (item) => {
     setBusy(true);const {error:e}=await client.from('nearby_places').delete().eq('id',item.id);setBusy(false);if(e)setError(e.message);else await load();
   };
@@ -352,7 +371,8 @@ export default function HostListingBuilder({ property: initialProperty, canManag
           {area('ACCESSIBILITY INFORMATION',property.accessibility_notes,v=>updateProperty('accessibility_notes',v))}
           {area('GUEST RULES',property.guest_rules,v=>updateProperty('guest_rules',v))}
           {area('CANCELLATION POLICY',property.cancellation_policy,v=>updateProperty('cancellation_policy',v))}
-          <button className="primary-btn" type="submit" disabled={!editable||busy}><Save size={15}/> Save property details</button>
+          <label className="property-checkbox"><input type="checkbox" checked={termsAccepted} disabled={!editable} onChange={e=>setTermsAccepted(e.target.checked)}/> I confirm that I have read and accept the current iSleepRight host terms and privacy notice.</label>
+          <button className="primary-btn" type="submit" disabled={!editable||busy}><Save size={15}/> Save property details and consent</button>
         </form>
         <div className="host-builder-subsection"><h3>Buildings (optional)</h3>
           {buildings.map(item=><div className="partner-org-row" key={item.id}><Building2 size={15}/>{item.name}{item.floors?' · '+item.floors+' floors':''}</div>)}
@@ -380,6 +400,9 @@ export default function HostListingBuilder({ property: initialProperty, canManag
             {field('MAX CHILDREN',roomForm.max_children,v=>setRoomForm(s=>({...s,max_children:v})),{type:'number',min:0,max:20})}
             {field('ROOM AREA',roomForm.room_area,v=>setRoomForm(s=>({...s,room_area:v})),{type:'number',min:0.1,step:'0.01',required:true})}
             {select('AREA UNIT',roomForm.area_unit,v=>setRoomForm(s=>({...s,area_unit:v})),['sqm','sqft'])}
+            {field('ROOM LENGTH',roomForm.room_length,v=>setRoomForm(s=>({...s,room_length:v})),{type:'number',min:0.1,step:'0.01',required:true})}
+            {field('ROOM WIDTH',roomForm.room_width,v=>setRoomForm(s=>({...s,room_width:v})),{type:'number',min:0.1,step:'0.01',required:true})}
+            {select('DIMENSION UNIT',roomForm.dimension_unit,v=>setRoomForm(s=>({...s,dimension_unit:v})),['m','ft'])}
             {select('BATHROOM TYPE',roomForm.bathroom_type,v=>setRoomForm(s=>({...s,bathroom_type:v})),[{value:'ensuite',label:'En-suite'},{value:'private_external',label:'Private external'},{value:'shared',label:'Shared'},{value:'not_applicable',label:'Not applicable'}])}
             {field('BATHROOM COUNT',roomForm.bathroom_count,v=>setRoomForm(s=>({...s,bathroom_count:v})),{type:'number',min:0,max:20})}
           </div>
@@ -390,7 +413,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
           <button className="primary-btn" disabled={!editable||busy}><Plus size={15}/> Create room type, room unit and bed(s)</button>
         </form>
         {rooms.map(room=><article className="host-room-card" key={room.id}>
-          <div><strong>{room.name}</strong><span>{room.room_kind} · {room.pricing_unit==='bed'?'Per bed':'Per room'} · {room.room_area} {room.area_unit} · {room.bathroom_type} bathroom</span><small>{room.max_adults} adults · {room.max_children} children</small></div>
+          <div><strong>{room.name}</strong><span>{room.room_kind} · {room.pricing_unit==='bed'?'Per bed':'Per room'} · {room.room_area} {room.area_unit} · {room.room_length} × {room.room_width} {room.dimension_unit} · {room.bathroom_type} bathroom</span><small>{room.max_adults} adults · {room.max_children} children</small></div>
           <button className="auth-secondary" onClick={()=>addUnit(room)} disabled={!editable||busy}><Plus size={14}/> Add physical unit</button>
           {units.filter(unit=>unit.room_type_id===room.id).map(unit=><div className="host-unit-row" key={unit.id}><span><Building2 size={14}/> {unit.unit_label}</span><span>{beds.filter(bed=>bed.room_unit_id===unit.id).length} sleeping places</span><button className="auth-secondary" onClick={()=>addBed(unit)} disabled={!editable||busy}>Add bed</button>{beds.filter(bed=>bed.room_unit_id===unit.id).map(bed=><small key={bed.id}>{bed.bed_type.replaceAll('_',' ')}{bed.bunk_position!=='not_bunk'?' · '+bed.bunk_position+' bunk':''}</small>)}</div>)}
         </article>)}
@@ -431,7 +454,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
           <label className="auth-input"><span>IMAGE FILE (JPG, PNG OR WEBP · MAX 10 MB)</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setMediaForm(s=>({...s,file:e.target.files?.[0]||null}))} required/></label>
           <button className="primary-btn" disabled={!editable||busy||!mediaForm.file}><ImagePlus size={15}/> Upload photo</button>
         </form>
-        <div className="host-media-grid">{media.map(item=><article className="host-media-card" key={item.id}>{signedMedia[item.id]&&<img src={signedMedia[item.id]} alt={item.alt_text}/>}<strong>{item.media_category.replaceAll('_',' ')}</strong><small>{item.caption||item.alt_text}</small><small>{item.moderation_status}{item.is_cover?' · Cover photo':''}</small>{!item.room_type_id&&<button className="auth-secondary" onClick={()=>markCover(item)} disabled={!editable||busy}>Set as cover</button>}<button className="auth-secondary" onClick={()=>removeMedia(item)} disabled={!editable||busy}><Trash2 size={13}/> Remove</button></article>)}</div>
+        <div className="host-media-grid">{media.map(item=><article className="host-media-card" key={item.id}>{signedMedia[item.id]&&<img src={signedMedia[item.id]} alt={item.alt_text}/>}<strong>{item.media_category.replaceAll('_',' ')}</strong><small>{item.caption||item.alt_text}</small><small>{item.moderation_status}{item.is_cover?' · Cover photo':''}</small><div className="host-media-actions"><button className="auth-secondary" onClick={()=>moveMedia(item,-1)} disabled={!editable||busy}>Move earlier</button><button className="auth-secondary" onClick={()=>moveMedia(item,1)} disabled={!editable||busy}>Move later</button></div>{!item.room_type_id&&<button className="auth-secondary" onClick={()=>markCover(item)} disabled={!editable||busy}>Set as cover</button>}<button className="auth-secondary" onClick={()=>removeMedia(item)} disabled={!editable||busy}><Trash2 size={13}/> Remove</button></article>)}</div>
       </div>}
 
       {tab==='nearby' && <div className="host-builder-section">
@@ -447,7 +470,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
         <button className="primary-btn" onClick={submit} disabled={!editable||busy||completion!==checklist.length}><Send size={15}/> Submit for verification</button>
       </div>}
 
-      {preview && <div className="host-preview-overlay"><section className="host-preview-panel"><button className="auth-secondary" onClick={()=>setPreview(false)}>Close preview</button><div className="eyebrow">GUEST LISTING PREVIEW</div><h2>{property.name}</h2><p>{[property.suburb,property.city,property.province,property.country_code].filter(Boolean).join(', ')}</p><p>{property.description}</p>{media.filter(item=>!item.room_type_id).map(item=>signedMedia[item.id]&&<img className="host-preview-image" key={item.id} src={signedMedia[item.id]} alt={item.alt_text}/>)}<h3>Rooms</h3>{rooms.map(room=><article key={room.id}><strong>{room.name}</strong><p>{room.room_kind} · {room.room_area} {room.area_unit} · {room.bathroom_type} bathroom · {room.max_adults} adults</p><p>{roomAmenities.filter(item=>item.room_type_id===room.id).map(item=>catalog.find(a=>a.id===item.amenity_id)?.name).filter(Boolean).join(', ')}</p>{media.filter(item=>item.room_type_id===room.id).map(item=>signedMedia[item.id]&&<img className="host-preview-image" key={item.id} src={signedMedia[item.id]} alt={item.alt_text}/>)}</article>)}<h3>Facilities</h3>{facilities.map(item=><p key={item.id}>{item.name}: {item.description} {item.rules}</p>)}<h3>What's nearby</h3>{nearby.map(item=><p key={item.id}>{item.name} · {item.distance_value} {item.distance_unit} (host supplied)</p>)}<p className="muted">Preview only. The listing is not public until verified and approved.</p><p className="muted">Click Confirm preview and accuracy below only after checking all details.</p><button className="primary-btn" onClick={confirmPreview} disabled={!editable||busy}>Confirm preview and accuracy</button></section></div>}
+      {preview && <div className="host-preview-overlay"><section className="host-preview-panel"><button className="auth-secondary" onClick={()=>setPreview(false)}>Close preview</button><div className="eyebrow">GUEST LISTING PREVIEW</div><h2>{property.name}</h2><p>{[property.suburb,property.city,property.province,property.country_code].filter(Boolean).join(', ')}</p><p>{property.description}</p>{media.filter(item=>!item.room_type_id).map(item=>signedMedia[item.id]&&<img className="host-preview-image" key={item.id} src={signedMedia[item.id]} alt={item.alt_text}/>)}<h3>Rooms</h3>{rooms.map(room=><article key={room.id}><strong>{room.name}</strong><p>{room.room_kind} · {room.room_area} {room.area_unit} · {room.room_length} × {room.room_width} {room.dimension_unit} · {room.bathroom_type} bathroom · {room.max_adults} adults</p><p>{roomAmenities.filter(item=>item.room_type_id===room.id).map(item=>catalog.find(a=>a.id===item.amenity_id)?.name).filter(Boolean).join(', ')}</p>{media.filter(item=>item.room_type_id===room.id).map(item=>signedMedia[item.id]&&<img className="host-preview-image" key={item.id} src={signedMedia[item.id]} alt={item.alt_text}/>)}</article>)}<h3>Facilities</h3>{facilities.map(item=><p key={item.id}>{item.name}: {item.description} {item.rules}</p>)}<h3>What's nearby</h3>{nearby.map(item=><p key={item.id}>{item.name} · {item.distance_value} {item.distance_unit} (host supplied)</p>)}<p className="muted">Preview only. The listing is not public until verified and approved.</p><p className="muted">Click Confirm preview and accuracy below only after checking all details.</p><button className="primary-btn" onClick={confirmPreview} disabled={!editable||busy}>Confirm preview and accuracy</button></section></div>}
       <div className="host-builder-footer"><span><ShieldCheck size={15}/> Draft changes are private until approval.</span><span>{completion}/{checklist.length} complete</span></div>
     </section>
   );
