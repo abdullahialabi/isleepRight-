@@ -540,3 +540,55 @@
 }
 
 .auth-info { margin: 14px 0; padding: 12px 14px; border: 1px solid #dce8ec; border-radius: 9px; background: #f1f7f8; color: #315b69; font-size: 12px; line-height: 1.6; }
+
+
+/* UMO Phase 1 host listing builder */
+.host-listing-builder{position:relative;overflow:hidden}
+.host-builder-progress{height:7px;background:#e9edf1;border-radius:20px;overflow:hidden;margin:18px 0}
+.host-builder-progress>div{height:100%;background:#b58a45;border-radius:20px;transition:width .2s ease}
+.host-builder-tabs{display:flex;gap:8px;overflow-x:auto;padding:4px 0 14px;border-bottom:1px solid #e7ebef;margin-bottom:22px}
+.host-builder-tabs button{white-space:nowrap;border:1px solid #dfe5e9;background:#fff;color:#314456;border-radius:9px;padding:10px 13px;font:inherit;font-size:13px;cursor:pointer}
+.host-builder-tabs button.active{background:#102d43;color:#fff;border-color:#102d43}
+.host-builder-section{display:grid;gap:16px}
+.host-builder-section h3{margin:8px 0 0;color:#17364d}
+.host-builder-section>p{margin:0}
+.host-builder-subsection{border-top:1px solid #e8edf0;padding-top:20px;margin-top:8px}
+.host-builder-subsection h3{margin-top:0}
+.host-room-card,.host-list-row,.host-unit-row,.host-document-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:1px solid #e5eaee;border-radius:11px;padding:13px;margin:9px 0}
+.host-room-card{display:grid;grid-template-columns:1fr auto}
+.host-room-card>div:first-child{display:grid;gap:4px}
+.host-room-card span,.host-room-card small,.host-unit-row small,.host-document-row span,.host-list-row small{color:#657686;font-size:13px}
+.host-unit-row{grid-column:1/-1;margin:4px 0;padding:9px;background:#f8fafb}
+.host-unit-row small{background:#eef2f4;border-radius:6px;padding:4px 7px}
+.host-list-row{justify-content:space-between}
+.host-list-row small{flex-basis:100%}
+.host-document-row span{flex:1;min-width:180px}
+.host-document-row strong{font-size:12px;text-transform:capitalize}
+.host-media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
+.host-media-card{display:flex;flex-direction:column;gap:7px;border:1px solid #e5eaee;border-radius:12px;padding:10px;min-width:0}
+.host-media-card img{width:100%;height:130px;object-fit:cover;border-radius:8px;background:#eef2f4}
+.host-media-card small{color:#657686;overflow-wrap:anywhere}
+.host-checklist{display:grid;gap:8px}
+.host-checklist>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #e5eaee;border-radius:9px}
+.host-checklist>div>span{display:flex;align-items:center;gap:9px}
+.host-checklist svg{color:#2e8060;flex:none}
+.host-checklist strong{font-size:12px;color:#647586;white-space:nowrap}
+.host-check-empty{width:16px;height:16px;border:1px solid #aab5be;border-radius:50%;display:inline-block;flex:none}
+.host-builder-footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid #e8edf0;padding-top:14px;margin-top:22px;color:#647586;font-size:12px}
+.host-builder-footer span{display:flex;align-items:center;gap:7px}
+.host-preview-overlay{position:fixed;z-index:1000;inset:0;background:rgba(7,22,34,.72);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px}
+.host-preview-panel{width:min(820px,100%);background:#fff;border-radius:16px;padding:26px;box-shadow:0 20px 80px rgba(0,0,0,.25);display:grid;gap:12px}
+.host-preview-panel h2,.host-preview-panel h3{margin:8px 0 0;color:#17364d}
+.host-preview-image{width:100%;max-height:360px;object-fit:cover;border-radius:10px}
+.host-preview-panel article{border-top:1px solid #e5eaee;padding:14px 0}
+.host-review-details{margin-bottom:20px}
+.host-review-details h3{margin:20px 0 10px;color:#17364d}
+.host-review-details p{line-height:1.55}
+@media(max-width:640px){
+ .host-builder-tabs{margin-left:-8px;margin-right:-8px;padding-left:8px}
+ .host-room-card{grid-template-columns:1fr}
+ .host-builder-footer{align-items:flex-start}
+ .host-preview-overlay{padding:8px}
+ .host-preview-panel{padding:16px}
+ .host-checklist>div{align-items:flex-start}
+}
