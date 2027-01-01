@@ -320,7 +320,7 @@ update public.properties set hide_exact_address=false
 where id='30000000-0000-4000-8000-000000000020';
 set local role anon;
 select is(
-  (select address_line_1 from public.public_property_locations where property_id='30000000-0000-4000-8000-000000000020'),
+  (select address_line_1 from public.get_public_property_location('30000000-0000-4000-8000-000000000020'::uuid)),
   '1 Test Street'::text,
   'public location projection exposes exact address only when host opts in'
 );
