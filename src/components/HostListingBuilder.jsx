@@ -586,8 +586,8 @@ export default function HostListingBuilder({ property: initialProperty, canManag
         <p>Check-in {property.check_in_time} · Check-out {property.check_out_time} · {property.operating_status?.replaceAll('_',' ')}</p>
         {property.target_guest_types?.length>0&&<p>Suitable for: {property.target_guest_types.join(', ')}</p>}
         {property.languages_spoken?.length>0&&<p>Languages: {property.languages_spoken.join(', ')}</p>}
-        {media.filter(item=>!item.room_type_id).map(item=>signedMedia[item.id]&&<img className="host-preview-image" key={item.id} src={signedMedia[item.id]} alt={item.alt_text}/>)}
-        <h3>Property amenities</h3>{propertyAmenities.map(item=><p key={item.id}>{catalog.find(a=>a.id===item.amenity_id)?.name||'Amenity'} · {item.availability_status}{item.quantity!=null?' · Qty '+item.quantity:''}</p>)}
+        {media.filter(item=>!item.room_type_id&&!item.nearby_place_id&&!['amenity','safety','facility'].includes(item.media_category)).map(item=>signedMedia[item.id]&&<img className="host-preview-image" key={item.id} src={signedMedia[item.id]} alt={item.alt_text}/>)}
+        <h3>Property amenities</h3>{propertyAmenities.map(item=><div key={item.id}><p>{catalog.find(a=>a.id===item.amenity_id)?.name||'Amenity'} · {item.availability_status}{item.quantity!=null?' · Qty '+item.quantity:''}</p>{media.filter(photo=>photo.amenity_id===item.amenity_id&&!photo.room_type_id).map(photo=>signedMedia[photo.id]&&<img className="host-preview-image" key={photo.id} src={signedMedia[photo.id]} alt={photo.alt_text}/>)}</div>)}
         <h3>Rooms and beds</h3>
         {rooms.map(room=><article key={room.id}>
           <strong>{room.name}</strong>
@@ -598,11 +598,11 @@ export default function HostListingBuilder({ property: initialProperty, canManag
           <p>Beds: {units.filter(unit=>unit.room_type_id===room.id).flatMap(unit=>beds.filter(bed=>bed.room_unit_id===unit.id)).map(bed=>bed.bed_type.replaceAll('_',' ')+(bed.bunk_position!=='not_bunk'?' ('+bed.bunk_frame_label+' '+bed.bunk_position+')':'')+(bed.bed_length_cm&&bed.bed_width_cm?' '+bed.bed_length_cm+'×'+bed.bed_width_cm+' cm':'' )).join(', ')}</p>
           <p>{roomAmenities.filter(item=>item.room_type_id===room.id).map(item=>(catalog.find(a=>a.id===item.amenity_id)?.name||'Amenity')+' · '+item.availability_status).join(', ')}</p>
           {room.accessibility_notes&&<p>Accessibility: {room.accessibility_notes}</p>}
-          {media.filter(item=>item.room_type_id===room.id).map(item=>signedMedia[item.id]&&<img className="host-preview-image" key={item.id} src={signedMedia[item.id]} alt={item.alt_text}/>)}
+          {media.filter(item=>item.room_type_id===room.id&&['room','bathroom','amenity'].includes(item.media_category)).map(item=>signedMedia[item.id]&&<img className="host-preview-image" key={item.id} src={signedMedia[item.id]} alt={item.alt_text}/>)}
         </article>)}
-        <h3>Facilities</h3>{facilities.map(item=><p key={item.id}>{item.name}: {item.description} {item.rules} {item.dimensions?' · '+item.dimensions:''} {item.facility_details?.details} {item.opening_hours?' · '+item.opening_hours:''}</p>)}
+        <h3>Facilities</h3>{facilities.map(item=><p key={item.id}>{item.name}: {item.description} {item.rules} {item.dimensions?' · '+item.dimensions:''} {item.facility_details?.details} {item.opening_hours?' · '+item.opening_hours:''}</p>)}{media.filter(item=>item.media_category==='facility').map(item=>signedMedia[item.id]&&<img className="host-preview-image" key={item.id} src={signedMedia[item.id]} alt={item.alt_text}/>)}
         <h3>Safety and emergency information</h3><p className="muted">Host declarations are factual disclosures, not independent safety or compliance certification.</p>
-        {safety.map(item=><p key={item.id}>{item.equipment_type.replaceAll('_',' ')} · {item.availability_status} · Qty {item.quantity??'—'} · {item.location_area} · {item.location_notes}</p>)}
+        {safety.map(item=><div key={item.id}><p>{item.equipment_type.replaceAll('_',' ')} · {item.availability_status} · Qty {item.quantity??'—'} · {item.location_area} · {item.location_notes} · {item.equipment_details}</p>{item.evidence_media_id&&signedMedia[item.evidence_media_id]&&<img className="host-preview-image" src={signedMedia[item.evidence_media_id]} alt="Safety equipment evidence"/>}</div>)}
         <h3>Guest policies</h3>
         <p>Smoking: {property.smoking_policy?.replaceAll('_',' ')} · Pets: {property.pets_policy?.replaceAll('_',' ')} · Children: {property.children_policy?.replaceAll('_',' ')} · Parking: {property.parking_policy?.replaceAll('_',' ')}</p>
         {property.minimum_guest_age!=null&&<p>Minimum guest age: {property.minimum_guest_age}</p>}
@@ -611,6 +611,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
         <p>{property.guest_rules}</p><p>Cancellation: {property.cancellation_policy}</p>
         <h3>What's nearby</h3>
         {nearby.map(item=><div key={item.id}><p>{item.name} · {item.category} · {item.distance_value} {item.distance_unit} (host supplied; estimates may vary) {item.latitude!=null&&item.longitude!=null&&<a href={'https://www.google.com/maps/search/?api=1&query='+item.latitude+','+item.longitude} target="_blank" rel="noreferrer"> · Map</a>}</p>{media.filter(photo=>photo.nearby_place_id===item.id).map(photo=>signedMedia[photo.id]&&<img className="host-preview-image" key={photo.id} src={signedMedia[photo.id]} alt={photo.alt_text}/>)}</div>)}
+        <p>Guest support: {property.guest_support_email||''} {property.guest_support_phone||''} · Payment methods: {(property.payment_methods||[]).join(', ')}</p>
         <p className="muted">Nearby places are host-supplied and do not imply an Isleepright partnership.</p>
         <p className="muted">Preview only. The listing is not searchable or bookable until verified and approved.</p>
         <p className="muted">Click Confirm preview and accuracy only after checking all details.</p>
