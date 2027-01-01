@@ -38,6 +38,7 @@ function makeSlug(value) {
 
 export default function PartnerWorkspacePage({ session, onBack, onSignIn, onApply }) {
   const [memberships, setMemberships] = useState([]);
+  const [propertyAssignments, setPropertyAssignments] = useState([]);
   const [organizations, setOrganizations] = useState([]);
   const [properties, setProperties] = useState([]);
   const [form, setForm] = useState(emptyForm);
@@ -48,7 +49,6 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
   const [message, setMessage] = useState('');
 
   const client = getSupabaseClient();
-  const canManage = memberships.some(item => ['owner', 'manager'].includes(item.role));
   const canCreateProperty = memberships.some(item => item.role === 'owner');
 
   const loadWorkspace = async () => {
@@ -58,18 +58,19 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
     }
     setLoading(true);
     setError('');
-    const { data: memberRows, error: memberError } = await client
-      .from('organization_memberships')
-      .select('organization_id,role,status')
-      .eq('status', 'active');
+    const [{ data: memberRows, error: memberError }, { data: assignmentRows, error: assignmentError }] = await Promise.all([
+      client.from('organization_memberships').select('organization_id,role,status').eq('status','active'),
+      client.from('property_members').select('property_id,role,permissions,status').eq('user_id',session.user.id).eq('status','active'),
+    ]);
 
-    if (memberError) {
-      setError(memberError.message);
+    if (memberError || assignmentError) {
+      setError(memberError?.message || assignmentError?.message || 'Workspace access could not be loaded.');
       setLoading(false);
       return;
     }
     const activeMemberships = memberRows || [];
     setMemberships(activeMemberships);
+    setPropertyAssignments(assignmentRows || []);
     const organizationIds = activeMemberships.map(item => item.organization_id);
 
     if (organizationIds.length === 0) {
@@ -233,7 +234,12 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
             <div className="partner-workspace-section-title"><div><div className="eyebrow">PROPERTY LISTINGS</div><h2>Your properties</h2></div><span className="partner-role-pill">{properties.length} listings</span></div>
             {properties.length === 0 && <p className="muted">No property drafts yet. Create your first listing below.</p>}
             <div className="partner-property-list">
-              {properties.map(property => (
+              {properties.map(property => {
+                const isOrganisationOwner = memberships.some(item=>item.organization_id===property.organization_id && item.role==='owner');
+                const assignment = propertyAssignments.find(item=>item.property_id===property.id);
+                const canManageListing = isOrganisationOwner || (assignment?.role==='manager' && assignment.permissions?.listing_manage===true);
+                const canManageInventory = isOrganisationOwner || (assignment?.role==='manager' && assignment.permissions?.inventory_manage===true);
+                return (
                 <article className="partner-property-row" key={property.id}>
                   <div className="partner-property-title">
                     <div><h3>{property.name}</h3><p>{[property.city, property.province].filter(Boolean).join(', ')}</p></div>
@@ -241,15 +247,16 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
                   </div>
                   {property.verification_note && <p className="partner-review-note">Review note: {property.verification_note}</p>}
                   <div className="partner-property-actions">
-                    {canManage && ['draft', 'rejected'].includes(property.status) && <button className="auth-secondary" onClick={() => startEdit(property)}><Edit3 size={14}/> Edit draft</button>}
+                    {canManageListing && ['draft', 'rejected'].includes(property.status) && <button className="auth-secondary" onClick={() => startEdit(property)}><Edit3 size={14}/> Edit draft</button>}
                     
                     {property.status === 'active' && <span className="partner-published-note"><CheckCircle2 size={14}/> Public listing</span>}
                     {property.status === 'pending_review' && <span className="partner-published-note"><Clock3 size={14}/> Awaiting review</span>}
                   </div>
-                  <PropertyInventoryManager property={property} canManage={canManage} editable={['draft', 'rejected'].includes(property.status)}/>
-                  {canManage && ['draft', 'rejected'].includes(property.status) && <HostListingBuilder property={property} busy={busy} onSubmitForReview={() => submitForReview(property)} />}
+                  <PropertyInventoryManager property={property} canManage={canManageInventory} editable={canManageInventory && ['draft', 'rejected'].includes(property.status)}/>
+                  {canManageListing && ['draft', 'rejected'].includes(property.status) && <HostListingBuilder property={property} busy={busy} onSubmitForReview={() => submitForReview(property)} />}
                 </article>
-              ))}
+                );
+              })}
             </div>
           </section>
 
