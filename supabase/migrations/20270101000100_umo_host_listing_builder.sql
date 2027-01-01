@@ -38,6 +38,15 @@ alter table public.room_types
   add column if not exists room_width numeric(10,2) check (room_width is null or room_width>0),
   add column if not exists dimension_unit text not null default 'm' check (dimension_unit in ('m','ft'));
 
+do $constraint$
+begin
+  if not exists (select 1 from pg_constraint where conname='room_types_pricing_unit_matches_kind') then
+    alter table public.room_types add constraint room_types_pricing_unit_matches_kind
+      check ((room_kind='private' and pricing_unit='room') or (room_kind='dormitory' and pricing_unit='bed'));
+  end if;
+end;
+$constraint$;
+
 create table if not exists public.host_terms_acceptances (
   id uuid primary key default gen_random_uuid(),
   property_id uuid not null references public.properties(id) on delete cascade,
@@ -312,6 +321,9 @@ begin
   end if;
   if p_room_area is null or p_room_area<=0 or p_room_length is null or p_room_length<=0
      or p_room_width is null or p_room_width<=0 then raise exception 'Positive room dimensions are required'; end if;
+  if (p_room_kind='private' and p_pricing_unit<>'room') or (p_room_kind='dormitory' and p_pricing_unit<>'bed') then
+    raise exception 'Private rooms are priced per room and dormitories are priced per bed';
+  end if;
   if p_bed_type='bunk' and coalesce(p_bunk_upper,0)+coalesce(p_bunk_lower,0)<1 then
     raise exception 'At least one upper or lower bunk sleeping place is required';
   end if;
@@ -424,6 +436,10 @@ begin
     or not exists (
       select 1 from public.room_units ru join public.room_beds b on b.room_unit_id=ru.id
       where ru.room_type_id=rt.id
+    )
+    or exists (
+      select 1 from public.room_units ru where ru.room_type_id=rt.id
+        and not exists(select 1 from public.room_beds b where b.room_unit_id=ru.id)
     )
   );
   if v_missing_room_count>0 then
