@@ -350,7 +350,7 @@ create or replace function private.can_manage_property(target_property uuid)
 returns boolean language sql stable security definer set search_path = ''
 as $fn$
  select exists(select 1 from public.properties p where p.id=target_property and private.is_org_member(p.organization_id,'owner'))
- or exists(select 1 from public.property_members pm where pm.property_id=target_property and pm.user_id=(select auth.uid()) and pm.status='active')
+ or exists(select 1 from public.property_members pm join public.properties p on p.id=pm.property_id join public.organization_memberships om on om.organization_id=p.organization_id and om.user_id=pm.user_id and om.status='active' where pm.property_id=target_property and pm.user_id=(select auth.uid()) and pm.status='active')
  or private.has_admin_aal2();
 $fn$;
 
@@ -358,7 +358,7 @@ create or replace function private.can_manage_property_settings(target_property 
 returns boolean language sql stable security definer set search_path = ''
 as $fn$
  select exists(select 1 from public.properties p where p.id=target_property and private.is_org_member(p.organization_id,'owner'))
- or exists(select 1 from public.property_members pm where pm.property_id=target_property and pm.user_id=(select auth.uid()) and pm.status='active' and pm.role='manager' and coalesce((pm.permissions->>'listing_manage')::boolean,false))
+ or exists(select 1 from public.property_members pm join public.properties p on p.id=pm.property_id join public.organization_memberships om on om.organization_id=p.organization_id and om.user_id=pm.user_id and om.status='active' where pm.property_id=target_property and pm.user_id=(select auth.uid()) and pm.status='active' and pm.role='manager' and coalesce((pm.permissions->>'listing_manage')::boolean,false))
  or private.has_admin_aal2();
 $fn$;
 
@@ -488,7 +488,7 @@ as $fn$
  select p.* from public.properties p
  where (select auth.uid()) is not null and (
    exists(select 1 from public.organization_memberships om where om.organization_id=p.organization_id and om.user_id=(select auth.uid()) and om.role='owner' and om.status='active')
-   or exists(select 1 from public.property_members pm where pm.property_id=p.id and pm.user_id=(select auth.uid()) and pm.status='active')
+   or exists(select 1 from public.property_members pm join public.organization_memberships om on om.organization_id=p.organization_id and om.user_id=pm.user_id and om.status='active' where pm.property_id=p.id and pm.user_id=(select auth.uid()) and pm.status='active')
  )
  order by p.created_at desc;
 $fn$;
