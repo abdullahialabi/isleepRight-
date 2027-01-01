@@ -79,6 +79,7 @@ create table if not exists public.room_units (
   updated_at timestamptz not null default now(),
   unique(room_type_id,unit_label),
   unique(id,property_id),
+  check (split_part(storage_path,'/',1)=property_id::text),
   foreign key(room_type_id,property_id) references public.room_types(id,property_id) on delete cascade,
   foreign key(building_id,property_id) references public.property_buildings(id,property_id)
 );
@@ -96,7 +97,8 @@ create table if not exists public.beds (
   is_sellable boolean not null default true,
   notes text,
   created_at timestamptz not null default now(),
-  unique(room_unit_id,label)
+  unique(room_unit_id,label),
+  foreign key(room_unit_id,property_id) references public.room_units(id,property_id) on delete cascade
 );
 create index if not exists beds_property_idx on public.beds(property_id,room_unit_id);
 
@@ -180,7 +182,9 @@ create table if not exists public.property_media (
   moderation_note text,
   uploaded_by uuid not null default auth.uid() references auth.users(id),
   created_at timestamptz not null default now(),
-  check ((category = 'property' and room_type_id is null) or (category <> 'property' and (room_type_id is null or category in ('room','bathroom'))))
+  check ((category = 'property' and room_type_id is null) or (category in ('room','bathroom') and room_type_id is not null) or (category in ('amenity','safety','surrounding_area') and room_type_id is null)),
+  check (split_part(storage_path,'/',1)=property_id::text),
+  foreign key(room_type_id,property_id) references public.room_types(id,property_id) on delete cascade
 );
 create index if not exists property_media_property_order_idx on public.property_media(property_id,category,sort_order);
 create unique index if not exists property_media_one_cover_idx on public.property_media(property_id) where is_cover and category='property';
@@ -210,7 +214,8 @@ create table if not exists public.property_authority_documents (
   review_note text,
   uploaded_by uuid not null default auth.uid() references auth.users(id),
   uploaded_at timestamptz not null default now(),
-  reviewed_at timestamptz
+  reviewed_at timestamptz,
+  check (split_part(storage_path,'/',1)=property_id::text)
 );
 create index if not exists property_authority_documents_property_idx on public.property_authority_documents(property_id,status);
 
