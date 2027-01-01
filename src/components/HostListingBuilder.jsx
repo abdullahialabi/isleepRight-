@@ -56,7 +56,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
   const [facilityForm, setFacilityForm] = useState({ facility_type:'pool', name:'', description:'', rules:'', availability_status:'available', opening_hours:'', location_notes:'' });
   const [safetyForm, setSafetyForm] = useState({ equipment_type:'smoke_alarm', availability_status:'available', quantity:1, location_area:'common_area', location_notes:'', notes:'' });
   const [nearbyForm, setNearbyForm] = useState({ name:'', category:'restaurant', distance_value:'', distance_unit:'km', travel_time_minutes:'', travel_mode:'walking', address:'', latitude:'', longitude:'', description:'' });
-  const [mediaForm, setMediaForm] = useState({ media_category:'exterior', room_type_id:'', caption:'', alt_text:'', rights_confirmed:false, file:null });
+  const [mediaForm, setMediaForm] = useState({ media_category:'exterior', room_type_id:'', nearby_place_id:'', caption:'', alt_text:'', rights_confirmed:false, file:null });
   const [docForm, setDocForm] = useState({ document_type:'identity_document', file:null });
 
   const editable = canManage && ['draft','rejected'].includes(property?.status);
@@ -322,7 +322,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
       if(optimizedError) {await client.storage.from('property-media').remove([path]);throw optimizedError;}
       const user=await client.auth.getUser();
       const {error:rowError}=await client.from('property_media').insert({
-        property_id:property.id,room_type_id:['room','bathroom'].includes(mediaForm.media_category)?mediaForm.room_type_id:null,
+        property_id:property.id,room_type_id:['room','bathroom'].includes(mediaForm.media_category)?mediaForm.room_type_id:null,nearby_place_id:mediaForm.media_category==='nearby_area'?mediaForm.nearby_place_id:null,
         media_category:mediaForm.media_category,storage_path:path,optimized_storage_path:optimizedPath,caption:mediaForm.caption || null,alt_text:mediaForm.alt_text.trim(),rights_confirmed:Boolean(mediaForm.rights_confirmed),
         sort_order:media.length,is_cover:mediaForm.media_category==='exterior' && !media.some(item=>item.is_cover),uploaded_by:user.data.user.id,
       });
@@ -372,7 +372,11 @@ export default function HostListingBuilder({ property: initialProperty, canManag
     setBusy(false);if(second.error)setError(second.error.message);else await load();
   };
   const removeNearby = async (item) => {
-    setBusy(true);const {error:e}=await client.from('nearby_places').delete().eq('id',item.id);setBusy(false);if(e)setError(e.message);else await load();
+    if(!window.confirm('Remove this nearby place and its linked photo records?'))return;
+    setBusy(true);
+    const linked=media.filter(photo=>photo.nearby_place_id===item.id);
+    if(linked.length){await client.from('property_media').delete().eq('nearby_place_id',item.id);await client.storage.from('property-media').remove(linked.flatMap(photo=>[photo.storage_path,...(photo.optimized_storage_path?[photo.optimized_storage_path]:[])]));}
+    const {error:e}=await client.from('nearby_places').delete().eq('id',item.id);setBusy(false);if(e)setError(e.message);else await load();
   };
   const markCover = async (item) => {
     setBusy(true);
@@ -531,10 +535,11 @@ export default function HostListingBuilder({ property: initialProperty, canManag
         <form className="property-mini-form" onSubmit={uploadMedia}>
           {select('PHOTO CATEGORY',mediaForm.media_category,v=>setMediaForm(s=>({...s,media_category:v})),['exterior','reception','lounge','kitchen','dining','interior','room','bathroom','amenity','facility','safety','pool','fireplace','garden','parking','view','surroundings','nearby_area'])}
           {['room','bathroom'].includes(mediaForm.media_category)&&select('ROOM TYPE',mediaForm.room_type_id,v=>setMediaForm(s=>({...s,room_type_id:v})),rooms.map(r=>({value:r.id,label:r.name})))}
+          {mediaForm.media_category==='nearby_area'&&select('NEARBY PLACE',mediaForm.nearby_place_id,v=>setMediaForm(s=>({...s,nearby_place_id:v})),nearby.map(item=>({value:item.id,label:item.name})),{required:true})}
           {field('CAPTION',mediaForm.caption,v=>setMediaForm(s=>({...s,caption:v})))}{field('ALT TEXT / IMAGE DESCRIPTION',mediaForm.alt_text,v=>setMediaForm(s=>({...s,alt_text:v})),{required:true})}
           <label className="property-checkbox"><input type="checkbox" checked={mediaForm.rights_confirmed} onChange={e=>setMediaForm(s=>({...s,rights_confirmed:e.target.checked}))}/> I own this image or have permission to use it in this listing.</label>
           <label className="auth-input"><span>IMAGE FILE (JPG, PNG OR WEBP · MAX 10 MB)</span><input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e=>setMediaForm(s=>({...s,file:e.target.files?.[0]||null}))} required/></label>
-          <button className="primary-btn" disabled={!editable||busy||!mediaForm.file||!mediaForm.rights_confirmed}><ImagePlus size={15}/> {busy?'Uploading and optimising…':'Upload photo'}</button>
+          <button className="primary-btn" disabled={!editable||busy||!mediaForm.file||!mediaForm.rights_confirmed||(mediaForm.media_category==='nearby_area'&&!mediaForm.nearby_place_id)}><ImagePlus size={15}/> {busy?'Uploading and optimising…':'Upload photo'}</button>
         </form>
         <div className="host-media-grid">{media.map(item=><article className="host-media-card" key={item.id}>{signedMedia[item.id]&&<img src={signedMedia[item.id]} alt={item.alt_text}/>}<strong>{item.media_category.replaceAll('_',' ')}</strong><small>{item.caption||item.alt_text}</small><small>{item.moderation_status}{item.is_cover?' · Cover photo':''} · Rights {item.rights_confirmed?'confirmed':'not confirmed'}</small><div className="host-media-actions"><button className="auth-secondary" onClick={()=>moveMedia(item,-1)} disabled={!editable||busy}>Move earlier</button><button className="auth-secondary" onClick={()=>moveMedia(item,1)} disabled={!editable||busy}>Move later</button></div>{!item.room_type_id&&<button className="auth-secondary" onClick={()=>markCover(item)} disabled={!editable||busy}>Set as cover</button>}<button className="auth-secondary" onClick={()=>removeMedia(item)} disabled={!editable||busy}><Trash2 size={13}/> Remove</button></article>)}</div>
       </div>}
@@ -589,7 +594,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
         {property.quiet_hours&&<p>Quiet hours: {property.quiet_hours}</p>}
         <p>{property.guest_rules}</p><p>Cancellation: {property.cancellation_policy}</p>
         <h3>What's nearby</h3>
-        {nearby.map(item=><p key={item.id}>{item.name} · {item.category} · {item.distance_value} {item.distance_unit} (host supplied; estimates may vary) {item.latitude!=null&&item.longitude!=null&&<a href={'https://www.google.com/maps/search/?api=1&query='+item.latitude+','+item.longitude} target="_blank" rel="noreferrer"> · Map</a>}</p>)}
+        {nearby.map(item=><div key={item.id}><p>{item.name} · {item.category} · {item.distance_value} {item.distance_unit} (host supplied; estimates may vary) {item.latitude!=null&&item.longitude!=null&&<a href={'https://www.google.com/maps/search/?api=1&query='+item.latitude+','+item.longitude} target="_blank" rel="noreferrer"> · Map</a>}</p>{media.filter(photo=>photo.nearby_place_id===item.id).map(photo=>signedMedia[photo.id]&&<img className="host-preview-image" key={photo.id} src={signedMedia[photo.id]} alt={photo.alt_text}/>)}</div>)}
         <p className="muted">Nearby places are host-supplied and do not imply an Isleepright partnership.</p>
         <p className="muted">Preview only. The listing is not searchable or bookable until verified and approved.</p>
         <p className="muted">Click Confirm preview and accuracy only after checking all details.</p>
