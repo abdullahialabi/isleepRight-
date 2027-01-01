@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(17);
+select plan(19);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -167,6 +167,9 @@ select set_config(
   true
 );
 set local role authenticated;
+
+select is((select count(*)::integer from public.get_staff_properties()),1,'staff receives a limited property workspace projection');
+select is((select count(*)::integer from public.get_partner_properties()),0,'staff cannot retrieve owner and manager property details');
 
 select throws_ok(
   $sql$select public.upsert_property_calendar(
