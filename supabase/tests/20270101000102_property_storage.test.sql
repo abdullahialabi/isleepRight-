@@ -1,3 +1,4 @@
+-- The CI stack keeps PostgreSQL and Storage enabled while excluding unrelated services.
 begin;
 
 create extension if not exists pgtap with schema extensions;
