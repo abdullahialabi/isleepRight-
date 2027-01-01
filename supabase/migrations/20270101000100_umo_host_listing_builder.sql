@@ -620,7 +620,6 @@ set search_path = ''
 as $fn$
 declare
   p public.properties%rowtype;
-  v_doc_count integer;
   v_media_count integer;
 begin
   if (select auth.uid()) is null or not private.has_admin_aal2() then
@@ -644,16 +643,8 @@ begin
     if not exists (select 1 from public.host_verification_documents where property_id=p_property_id and document_type in ('ownership_proof','management_authority','business_registration') and review_status in ('pending','approved')) then
       raise exception 'Ownership or management authority evidence is required for review';
     end if;
-    select count(*) into v_doc_count from public.host_verification_documents
-    where property_id=p_property_id and review_status='pending';
     select count(*) into v_media_count from public.property_media
     where property_id=p_property_id and moderation_status='pending';
-    if not exists (select 1 from public.host_verification_documents where property_id=p_property_id and document_type='identity_document' and review_status in ('pending','approved')) then
-      raise exception 'An identity document is required for review';
-    end if;
-    if not exists (select 1 from public.host_verification_documents where property_id=p_property_id and document_type in ('ownership_proof','management_authority','business_registration') and review_status in ('pending','approved')) then
-      raise exception 'Ownership or management authority evidence is required for review';
-    end if;
     if v_media_count=0 and not exists (
       select 1 from public.property_media where property_id=p_property_id and moderation_status='approved'
     ) then raise exception 'Review listing photos before approval'; end if;
