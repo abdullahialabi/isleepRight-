@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(20);
+select plan(22);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -261,6 +261,7 @@ select set_config(
 set local role authenticated;
 
 select ok(public.accept_administrator_invitation(), 'invited administrator accepts verified invitation');
+select is((select count(*)::integer from public.get_admin_property_review_queue()),0,'AAL1 administrator cannot retrieve private property review details');
 
 select throws_ok(
   $sql$select public.review_property_listing('30000000-0000-4000-8000-000000000020', 'approved', null)$sql$,
@@ -278,6 +279,7 @@ select set_config(
 );
 set local role authenticated;
 
+select is((select count(*)::integer from public.get_admin_property_review_queue() where id='30000000-0000-4000-8000-000000000020'),1,'AAL2 administrator can retrieve the full pending property review record');
 select ok(
   public.review_property_listing('30000000-0000-4000-8000-000000000020', 'approved', 'Business and listing details verified'),
   'administrator with AAL2 can approve the property'
