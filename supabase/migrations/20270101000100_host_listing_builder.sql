@@ -354,6 +354,7 @@ begin
   select count(*) into unit_count from public.room_units where property_id=target_property and operational_status='active';
   select count(*) into bed_count from public.beds where property_id=target_property and is_sellable;
   items := jsonb_build_array(
+    jsonb_build_object('key','host_consent','label','Host terms and privacy notice accepted','complete',p.host_terms_accepted_at is not null and p.host_privacy_accepted_at is not null),
     jsonb_build_object('key','property_identity','label','Property identity and full address completed','complete',p.name is not null and length(trim(p.name))>0 and p.property_type is not null and p.city is not null and p.address_line_1 is not null and p.latitude is not null and p.longitude is not null),
     jsonb_build_object('key','host_evidence','label','Host identity and ownership / authority evidence submitted','complete',
       exists(select 1 from public.property_authority_documents d where d.property_id=target_property and d.document_type='host_identity' and d.status in ('submitted','under_review','verified'))
