@@ -284,9 +284,13 @@ create policy "nearby places read" on public.property_nearby_places for select t
  or private.can_manage_property(property_id) or private.has_admin_aal2());
 create policy "nearby places manage" on public.property_nearby_places for all to authenticated using (private.can_manage_property_settings(property_id) and private.is_verified_user()) with check (private.can_manage_property_settings(property_id) and private.is_verified_user());
 create policy "authority documents read" on public.property_authority_documents for select to authenticated using (
- exists(select 1 from public.properties p where p.id=property_id and private.is_org_member(p.organization_id,'owner')) or private.has_admin_aal2());
+ exists(select 1 from public.properties p where p.id=property_id and private.is_org_member(p.organization_id,'owner'))
+ or (uploaded_by=(select auth.uid()) and private.can_manage_property_settings(property_id))
+ or private.has_admin_aal2());
 create policy "authority documents insert" on public.property_authority_documents for insert to authenticated with check (
- exists(select 1 from public.properties p where p.id=property_id and private.is_org_member(p.organization_id,'owner')) and private.is_verified_user() and uploaded_by=(select auth.uid()) and status='submitted');
+ (exists(select 1 from public.properties p where p.id=property_id and private.is_org_member(p.organization_id,'owner'))
+  or (private.can_manage_property_settings(property_id) and document_type in ('host_identity','authority_to_let','business_registration','address_evidence')))
+ and private.is_verified_user() and uploaded_by=(select auth.uid()) and status='submitted');
 
 
 create or replace function private.can_manage_property(target_property uuid)
@@ -465,11 +469,12 @@ grant execute on function public.review_property_listing(uuid,text,text) to auth
 create policy "property evidence upload by assigned owner" on storage.objects for insert to authenticated
 with check (bucket_id='property-evidence' and exists (
  select 1 from public.properties p where p.id::text=(storage.foldername(name))[1]
- and private.is_org_member(p.organization_id,'owner') and private.is_verified_user()));
+ and (private.is_org_member(p.organization_id,'owner') or private.can_manage_property_settings(p.id)) and private.is_verified_user()));
 create policy "property evidence read by assigned owner or reviewer" on storage.objects for select to authenticated
 using (bucket_id='property-evidence' and exists (
  select 1 from public.properties p where p.id::text=(storage.foldername(name))[1]
- and (private.is_org_member(p.organization_id,'owner') or private.has_admin_aal2())));
+ and (private.is_org_member(p.organization_id,'owner') or private.has_admin_aal2()
+   or (private.can_manage_property_settings(p.id) and owner_id=(select auth.uid())::text))));
 create policy "property media signed read" on storage.objects for select to anon,authenticated
 using (
  (bucket_id='property-media' and exists (
