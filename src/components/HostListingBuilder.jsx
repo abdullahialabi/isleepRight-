@@ -90,7 +90,7 @@ export default function HostListingBuilder({ property, onSubmitForReview, busy =
         run(client.from('property_members').select('id,user_id,role,permissions,status').eq('property_id',property.id)),
         run(client.rpc('get_property_completion_checklist',{p_property_id:property.id})),
       ]);
-      setProfile({ ...initialProfile, ...p, check_in_time:p.check_in_time?.slice(0,5) || '', check_out_time:p.check_out_time?.slice(0,5) || '' });
+      setProfile({ ...initialProfile, ...p, hide_exact_address:true, check_in_time:p.check_in_time?.slice(0,5) || '', check_out_time:p.check_out_time?.slice(0,5) || '' });
       setBuildings(b||[]); setMembers(mem||[]); setRooms(r||[]); setUnits(u||[]); setBeds(bed||[]); setCatalog(c||[]);
       setRoomAmenities(ra||[]); setPropertyAmenities(pa||[]); setPropertyAmenityId(c?.[0]?.id || ''); setFacilities(f||[]); setSafety(safetyRows||[]); setMedia(m||[]); setDocuments(d||[]); setNearby(n||[]);
       setChecklist(check||{items:[],missing:[],complete:false});
@@ -114,7 +114,7 @@ export default function HostListingBuilder({ property, onSubmitForReview, busy =
 
   const saveProfile = async (event) => {
     event.preventDefault();
-    const payload = { ...profile, check_in_time:profile.check_in_time || null, check_out_time:profile.check_out_time || null };
+    const payload = { ...profile, hide_exact_address:true, check_in_time:profile.check_in_time || null, check_out_time:profile.check_out_time || null };
     await save(client.from('properties').update(payload).eq('id',property.id), 'Property profile and guest policies saved.');
   };
   const addManager = async (event) => { event.preventDefault(); const permissions=managerRole==='manager'?managerPermissions:{listing_manage:false,inventory_manage:false,reservations_manage:true,guest_contact:true}; await save(client.rpc('assign_property_manager',{p_property_id:property.id,p_email:managerEmail.trim(),p_role:managerRole,p_permissions:permissions}), 'Property access assigned. The person must use the same iSleepRight account email.'); setManagerEmail(''); };
@@ -255,7 +255,7 @@ export default function HostListingBuilder({ property, onSubmitForReview, busy =
           <label className="property-checkbox"><input type="checkbox" checked={Boolean(profile.host_terms_accepted_at)} onChange={e=>updateProfile('host_terms_accepted_at',e.target.checked?new Date().toISOString():null)}/> I have read and accept the host terms shown above.</label>
           <div className="host-safety-note"><ShieldCheck size={16}/><span><strong>Privacy notice:</strong> iSleepRight uses host contact, business, property and verification information to review and operate listings. Identity and ownership evidence is stored privately and is not displayed to guests. Access is restricted by role. A detailed retention and POPIA rights notice must be finalised before public launch.</span></div>
           <label className="property-checkbox"><input type="checkbox" checked={Boolean(profile.host_privacy_accepted_at)} onChange={e=>updateProfile('host_privacy_accepted_at',e.target.checked?new Date().toISOString():null)}/> I acknowledge the host privacy notice.</label>
-          <label className="property-checkbox"><input type="checkbox" checked={profile.hide_exact_address} onChange={e=>updateProfile('hide_exact_address',e.target.checked)}/> Keep exact street address private on the public listing (default)</label>
+          <div className="host-safety-note"><MapPin size={16}/><span><strong>Address privacy:</strong> The exact street address and map coordinates are never shown on the public listing. They are shared only with the guest after their reservation is confirmed and paid.</span></div>
           <button className="primary-btn" type="submit" disabled={saving}>Save property profile <CheckCircle2 size={15}/></button>
         </form>}
         {activeSection==='rooms' && <>

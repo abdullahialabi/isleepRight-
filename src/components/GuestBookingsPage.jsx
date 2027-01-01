@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowLeft, CalendarDays, Clock3, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Clock3, MapPin, ShieldCheck } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase.js';
 
 const statusLabels = {
@@ -52,11 +52,25 @@ export default function GuestBookingsPage({ session, onBack, onSignIn }) {
       .select('id,reservation_code,check_in,check_out,adults,children,currency,total_amount,status,created_at,property:properties(name,city),room_type:room_types(name),rate_plan:rate_plans(is_refundable)')
       .eq('guest_id', session.user.id)
       .order('created_at', { ascending: false })
-      .then(({ data, error: queryError }) => {
+      .then(async ({ data, error: queryError }) => {
         if (!active) return;
-        if (queryError) setError(queryError.message);
-        else setReservations(data || []);
-        setLoading(false);
+        if (queryError) {
+          setError(queryError.message);
+          setLoading(false);
+          return;
+        }
+        const rows = await Promise.all((data || []).map(async reservation => {
+          if (!['confirmed', 'completed'].includes(reservation.status)) return reservation;
+          const { data: locationRows } = await client.rpc('get_confirmed_reservation_property_location', {
+            p_reservation_id: reservation.id,
+          });
+          const location = Array.isArray(locationRows) ? locationRows[0] : locationRows;
+          return { ...reservation, confirmedLocation: location || null };
+        }));
+        if (active) {
+          setReservations(rows);
+          setLoading(false);
+        }
       });
 
     return () => { active = false; };
@@ -142,6 +156,9 @@ export default function GuestBookingsPage({ session, onBack, onSignIn }) {
               </div>
               {reservation.status === 'awaiting_payment' && (
                 <div className="booking-note"><ShieldCheck size={16}/><span>This reservation is awaiting payment. Its room hold expires after 15 minutes if payment is not completed.</span></div>
+              )}
+              {reservation.confirmedLocation?.address_line_1 && (
+                <div className="booking-note"><MapPin size={16}/><span><strong>Confirmed property address:</strong> {[reservation.confirmedLocation.address_line_1,reservation.confirmedLocation.address_line_2,reservation.confirmedLocation.suburb,reservation.confirmedLocation.city,reservation.confirmedLocation.province,reservation.confirmedLocation.postal_code].filter(Boolean).join(', ')}</span></div>
               )}
               {reservation.status === 'awaiting_payment' && (
                 <button className="auth-secondary" disabled={actionBusy === reservation.id} onClick={() => cancelHold(reservation.id)}>
