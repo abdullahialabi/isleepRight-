@@ -52,6 +52,7 @@ export function LiveSearchResults({ results, loading, error, checkIn, checkOut, 
 
 export function LivePropertyPage({ property, checkIn, checkOut, guests, onBack, onBook }) {
   const [details, setDetails] = useState(null);
+  const [roomDetails, setRoomDetails] = useState(null);
   const [location, setLocation] = useState(null);
   const [media, setMedia] = useState([]);
   const [amenities, setAmenities] = useState([]);
@@ -68,9 +69,10 @@ export function LivePropertyPage({ property, checkIn, checkOut, guests, onBack, 
     const load = async () => {
       setDetailsLoading(true); setDetailsError('');
       try {
-        const [locationResult, propertyResult, mediaResult, propertyAmenities, roomAmenities, facilityResult, safetyResult, nearbyResult] = await Promise.all([
+        const [locationResult, propertyResult, roomDetailsResult, mediaResult, propertyAmenities, roomAmenities, facilityResult, safetyResult, nearbyResult] = await Promise.all([
           client.rpc('get_public_property_location',{p_property_id:property.property_id}).maybeSingle(),
           client.from('properties').select('short_summary,check_in_time,check_out_time,reception_hours,quiet_hours,age_restrictions,smoking_policy,pets_policy,children_policy,parking_details').eq('id',property.property_id).maybeSingle(),
+          client.rpc('get_public_room_details',{p_room_type_id:property.room_type_id}),
           client.from('property_media').select('id,storage_path,category,caption,alt_text,is_cover,sort_order').eq('property_id',property.property_id).eq('moderation_status','approved').order('sort_order'),
           client.from('property_amenities').select('amenity_catalog(display_name,category)').eq('property_id',property.property_id).eq('availability_status','available'),
           client.from('room_amenities').select('amenity_catalog(display_name,category)').eq('room_type_id',property.room_type_id).eq('availability_status','available'),
@@ -78,7 +80,7 @@ export function LivePropertyPage({ property, checkIn, checkOut, guests, onBack, 
           client.from('property_safety_declarations').select('id,feature_type,status,location_notes,details').eq('property_id',property.property_id),
           client.from('property_nearby_places').select('id,name,category,distance_value,distance_unit,description').eq('property_id',property.property_id),
         ]);
-        const firstError = locationResult.error || propertyResult.error || mediaResult.error || propertyAmenities.error || roomAmenities.error || facilityResult.error || safetyResult.error || nearbyResult.error;
+        const firstError = locationResult.error || propertyResult.error || roomDetailsResult.error || mediaResult.error || propertyAmenities.error || roomAmenities.error || facilityResult.error || safetyResult.error || nearbyResult.error;
         if (firstError) throw firstError;
         const photoRows = mediaResult.data || [];
         const photoLinks = await Promise.all(photoRows.map(async item => {
@@ -88,6 +90,7 @@ export function LivePropertyPage({ property, checkIn, checkOut, guests, onBack, 
         if (!active) return;
         setLocation(locationResult.data || null);
         setDetails(propertyResult.data || null);
+        setRoomDetails(roomDetailsResult.data || null);
         setMedia(photoLinks.filter(item=>item.url));
         setAmenities([...(propertyAmenities.data||[]),...(roomAmenities.data||[])].map(item=>item.amenity_catalog?.display_name).filter(Boolean));
         setFacilities(facilityResult.data || []);
@@ -123,6 +126,16 @@ export function LivePropertyPage({ property, checkIn, checkOut, guests, onBack, 
           <h2>About this property</h2>
           <p>{details?.short_summary || property.description || 'The accommodation provider has not added a description yet.'}</p>
           <div className="live-stay-room"><BedDouble size={16}/><span>{property.room_type_name} · {property.rate_plan_name}</span></div>
+          {roomDetails && <section className="live-property-room-details">
+            <h3>Room details</h3>
+            {roomDetails.description && <p>{roomDetails.description}</p>}
+            <p>{String(roomDetails.room_kind||'room').replaceAll('_',' ')} · {roomDetails.room_area_m2 ? `${roomDetails.room_area_m2} m²` : 'Size not supplied'}</p>
+            <p>Capacity: up to {roomDetails.max_adults} adults and {roomDetails.max_children} children</p>
+            <p>Bathroom: {String(roomDetails.bathroom_type||'not confirmed').replaceAll('_',' ')}</p>
+            <p>Pricing basis: {String(roomDetails.pricing_unit||'per_room').replaceAll('_',' ')}</p>
+            <p>{roomDetails.active_unit_count} active physical room units</p>
+            {roomDetails.beds?.length>0 && <div><strong>Bed configuration</strong>{roomDetails.beds.map((bed,index)=><p key={index}>{bed.quantity} × {String(bed.bed_type).replaceAll('_',' ')} · {String(bed.bunk_level).replaceAll('_',' ')}{bed.length_cm&&bed.width_cm? ` · ${bed.length_cm} × ${bed.width_cm} cm`:''}</p>)}</div>}
+          </section>}
           {amenities.length>0&&<><h3>Available amenities</h3><div className="live-property-chip-list">{[...new Set(amenities)].map(name=><span key={name}>{name}</span>)}</div></>}
           {facilities.length>0&&<><h3>Facilities</h3>{facilities.map(item=><p key={item.id}><strong>{item.name}</strong>{item.description? ` · ${item.description}`:''}{item.opening_hours? ` · ${item.opening_hours}`:''}</p>)}</>}
           {(details?.check_in_time||details?.check_out_time||details?.quiet_hours||details?.smoking_policy||details?.pets_policy||details?.children_policy||details?.parking_details)&&<><h3>Guest policies</h3><div className="live-property-policies">
