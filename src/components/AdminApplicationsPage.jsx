@@ -200,7 +200,7 @@ export default function AdminApplicationsPage({ session, onBack, onAccount }) {
                   <button className="auth-secondary" onClick={() => setSelectedReviewPropertyId(property.id)}>Inspect complete listing, documents and photographs</button>
                   <label className="auth-input"><span>VERIFICATION DECISION NOTE (REQUIRED)</span><textarea className="partner-notes" rows={2} maxLength={2000} value={propertyNoteById[property.id] || ''} onChange={e => setPropertyNoteById(current => ({ ...current, [property.id]: e.target.value }))} placeholder="Record verification findings or required changes…"/></label>
                   <div className="admin-application-actions">
-                    <button className="admin-reject-btn" onClick={() => reviewProperty(property, 'rejected')} disabled={propertyBusyId === property.id || !propertyNoteById[property.id]?.trim()}><XCircle size={15}/> Request changes</button>
+                    <button className="admin-reject-btn" onClick={() => reviewProperty(property, 'rejected')} disabled={propertyBusyId === property.id || !propertyNoteById[property.id]?.trim() || selectedReviewPropertyId !== property.id}><XCircle size={15}/> Request changes</button>
                     <button className="primary-btn" onClick={() => reviewProperty(property, 'approved')} disabled={propertyBusyId === property.id || !propertyNoteById[property.id]?.trim() || selectedReviewPropertyId !== property.id}>{propertyBusyId === property.id ? 'Saving…' : 'Approve listing'} <CheckCircle2 size={15}/></button>
                   </div>
                 </article>
