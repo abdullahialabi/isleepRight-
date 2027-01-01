@@ -181,8 +181,14 @@ export default function HostListingBuilder({ property, onSubmitForReview, busy =
         const { error: insertError } = await client.from('property_authority_documents').insert({property_id:property.id,document_type:documentType,storage_path:path,original_filename:file.name});
         if (insertError) throw insertError;
       } else {
-        const { error: insertError } = await client.from('property_media').insert({property_id:property.id,room_type_id:mediaForm.room_type_id || null,category:mediaForm.category,storage_path:path,caption:mediaForm.caption || null,alt_text:mediaForm.alt_text.trim(),is_cover:mediaForm.category==='property' && mediaForm.is_cover,sort_order:media.length});
+        const { data: mediaRow, error: insertError } = await client.from('property_media').insert({property_id:property.id,room_type_id:mediaForm.room_type_id || null,category:mediaForm.category,storage_path:path,caption:mediaForm.caption || null,alt_text:mediaForm.alt_text.trim(),is_cover:false,sort_order:media.length}).select('id').single();
         if (insertError) throw insertError;
+        if (mediaForm.category==='property' && mediaForm.is_cover) {
+          const {error:clearCoverError}=await client.from('property_media').update({is_cover:false}).eq('property_id',property.id).eq('category','property');
+          if (clearCoverError) throw clearCoverError;
+          const {error:setCoverError}=await client.from('property_media').update({is_cover:true}).eq('id',mediaRow.id);
+          if (setCoverError) throw setCoverError;
+        }
       }
       notice(evidence ? 'Private verification document uploaded.' : 'Photo uploaded and queued for moderation.');
       await refresh();
