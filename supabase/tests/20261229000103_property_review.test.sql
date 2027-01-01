@@ -69,7 +69,7 @@ values
   ('30000000-0000-4000-8000-000000000010', '30000000-0000-4000-8000-000000000003', 'staff', 'active');
 
 insert into public.properties (
-  id, organization_id, name, slug, property_type, city, province, suburb, address_line_1, latitude, longitude,
+  id, organization_id, name, slug, property_type, description, phone, city, province, suburb, address_line_1, latitude, longitude,
   check_in_time, check_out_time, guest_rules, cancellation_policy, amenities_none_confirmed,
   safety_none_confirmed, facilities_none_confirmed, nearby_none_confirmed, status, is_published
 )
@@ -79,6 +79,8 @@ values (
   'Review Test House',
   'review-test-house',
   'guesthouse',
+  'A furnished guest house in Sea Point.',
+  '+27210000000',
   'Cape Town',
   'Western Cape',
   'Sea Point',
