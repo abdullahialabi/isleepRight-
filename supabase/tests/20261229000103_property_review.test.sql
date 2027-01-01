@@ -2,7 +2,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(15);
+select plan(17);
 
 insert into auth.users (
   id, aud, role, email, encrypted_password, email_confirmed_at,
@@ -269,6 +269,23 @@ select is(
 );
 update public.properties set operating_status='operating'
 where id='30000000-0000-4000-8000-000000000020';
+
+set local role anon;
+select is(
+  (select address_line_1 from public.public_property_locations where property_id='30000000-0000-4000-8000-000000000020'),
+  null::text,
+  'public location projection hides the exact address by default'
+);
+reset role;
+update public.properties set hide_exact_address=false
+where id='30000000-0000-4000-8000-000000000020';
+set local role anon;
+select is(
+  (select address_line_1 from public.public_property_locations where property_id='30000000-0000-4000-8000-000000000020'),
+  '1 Test Street'::text,
+  'public location projection exposes exact address only when host opts in'
+);
+reset role;
 
 reset role;
 select set_config('request.jwt.claim.sub', '30000000-0000-4000-8000-000000000002', true);
