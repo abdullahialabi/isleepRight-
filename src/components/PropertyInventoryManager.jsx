@@ -17,7 +17,7 @@ function dateRange(start, end) {
   return dates;
 }
 
-export default function PropertyInventoryManager({ property, canManage, editable, allowRoomCreation = true }) {
+export default function PropertyInventoryManager({ property, canManage, editable, allowRoomCreation = true, onChanged }) {
   const [roomTypes, setRoomTypes] = useState([]);
   const [ratePlans, setRatePlans] = useState([]);
   const [roomForm, setRoomForm] = useState(initialRoom);
@@ -61,6 +61,7 @@ export default function PropertyInventoryManager({ property, canManage, editable
       setRoomForm(initialRoom);
       setMessage('Room type created.');
       await load();
+      onChanged?.();
     }
     setBusy(false);
   };
@@ -85,6 +86,7 @@ export default function PropertyInventoryManager({ property, canManage, editable
       setRateForm(current => ({ ...initialRate, room_type_id: current.room_type_id }));
       setMessage('Rate plan created.');
       await load();
+      onChanged?.();
     }
     setBusy(false);
   };
@@ -133,6 +135,7 @@ export default function PropertyInventoryManager({ property, canManage, editable
       if (saveError) throw saveError;
 
       setMessage(`Availability and nightly rate saved for ${Number(savedDays) || days.length} dates.`);
+      onChanged?.();
     } catch (err) {
       setError(err?.message || 'Availability could not be saved. Check the inventory and rate permissions.');
     } finally {
