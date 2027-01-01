@@ -426,6 +426,10 @@ begin
  if exists(select 1 from public.organization_memberships where organization_id=org_id and user_id=target_user and role='owner') then
    raise exception 'An organisation owner cannot be downgraded through property assignment';
  end if;
+ if not exists(select 1 from public.property_members where property_id=p_property_id and user_id=target_user and status='active')
+   and (select count(*) from public.property_members where property_id=p_property_id and status='active')>=3 then
+   raise exception 'A property can have no more than three active management staff accounts';
+ end if;
  insert into public.organization_memberships(organization_id,user_id,role,status,invited_by)
  values(org_id,target_user,p_role::public.membership_role,'active',(select auth.uid()))
  on conflict(organization_id,user_id) do update set role=excluded.role,status='active',invited_by=excluded.invited_by,updated_at=now();
