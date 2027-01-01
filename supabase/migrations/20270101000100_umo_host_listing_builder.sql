@@ -33,7 +33,20 @@ alter table public.room_types
     check (bathroom_count is null or bathroom_count between 0 and 20),
   add column if not exists accessibility_notes text,
   add column if not exists inventory_unit text not null default 'room'
-    check (inventory_unit in ('room','bed'));
+    check (inventory_unit in ('room','bed')),
+  add column if not exists room_length numeric(10,2) check (room_length is null or room_length>0),
+  add column if not exists room_width numeric(10,2) check (room_width is null or room_width>0),
+  add column if not exists dimension_unit text not null default 'm' check (dimension_unit in ('m','ft'));
+
+create table if not exists public.host_terms_acceptances (
+  id uuid primary key default gen_random_uuid(),
+  property_id uuid not null references public.properties(id) on delete cascade,
+  user_id uuid not null references auth.users(id) on delete restrict,
+  terms_version text not null,
+  privacy_version text not null,
+  accepted_at timestamptz not null default now(),
+  unique(property_id,user_id,terms_version,privacy_version)
+);
 
 create table if not exists public.property_buildings (
   id uuid primary key default gen_random_uuid(),
@@ -172,7 +185,8 @@ create table if not exists public.property_safety_declarations (
     check (location_area in ('common_area','corridor','kitchen','reception','exterior','bedroom','bathroom','other')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  check (equipment_type <> 'cctv' or location_area not in ('bedroom','bathroom'))
+  check (equipment_type <> 'cctv' or location_area not in ('bedroom','bathroom')),
+  foreign key (room_type_id,property_id) references public.room_types(id,property_id) on delete cascade
 );
 create index if not exists property_safety_property_idx on public.property_safety_declarations(property_id);
 
@@ -194,7 +208,8 @@ create table if not exists public.property_media (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check ((media_category in ('room','bathroom') and room_type_id is not null) or
-         (media_category not in ('room','bathroom') and room_type_id is null))
+         (media_category not in ('room','bathroom') and room_type_id is null)),
+  foreign key (room_type_id,property_id) references public.room_types(id,property_id) on delete cascade
 );
 create index if not exists property_media_property_idx on public.property_media(property_id, sort_order);
 create unique index if not exists property_media_one_cover_idx on public.property_media(property_id) where is_cover;
@@ -302,6 +317,10 @@ begin
   end if;
 
   if not exists (
+    select 1 from public.host_terms_acceptances c where c.property_id=p_property_id and c.user_id=(select auth.uid())
+  ) then raise exception 'Accept the host terms and privacy notice before submitting'; end if;
+
+  if not exists (
     select 1 from public.host_verification_documents d
     where d.property_id=p_property_id and d.document_type='identity_document'
   ) or not exists (
@@ -333,16 +352,28 @@ begin
     select 1 from public.property_amenities where property_id=p_property_id
       and availability_status <> 'not_confirmed'
   ) then raise exception 'Add property amenities or confirm that there are none'; end if;
+  if exists (select 1 from public.property_amenities where property_id=p_property_id and availability_status='not_confirmed') then
+    raise exception 'Resolve every property amenity marked not confirmed';
+  end if;
+  if exists (select 1 from public.room_amenities ra join public.room_types rt on rt.id=ra.room_type_id where rt.property_id=p_property_id and ra.availability_status='not_confirmed') then
+    raise exception 'Resolve every room amenity marked not confirmed';
+  end if;
 
   if not p.safety_none_confirmed and not exists (
     select 1 from public.property_safety_declarations where property_id=p_property_id
       and availability_status <> 'not_confirmed'
   ) then raise exception 'Complete safety declarations or confirm that none apply'; end if;
+  if exists (select 1 from public.property_safety_declarations where property_id=p_property_id and availability_status='not_confirmed') then
+    raise exception 'Resolve every safety declaration marked not confirmed';
+  end if;
 
   if not p.facilities_none_confirmed and not exists (
     select 1 from public.property_facilities where property_id=p_property_id
       and availability_status <> 'not_confirmed'
   ) then raise exception 'Add property facilities or confirm that there are none'; end if;
+  if exists (select 1 from public.property_facilities where property_id=p_property_id and availability_status='not_confirmed') then
+    raise exception 'Resolve every facility marked not confirmed';
+  end if;
 
   if not p.nearby_none_confirmed and not exists (
     select 1 from public.nearby_places where property_id=p_property_id
@@ -411,6 +442,12 @@ begin
   end if;
 
   if p_decision='approved' then
+    if not exists (select 1 from public.host_verification_documents where property_id=p_property_id and document_type='identity_document' and review_status in ('pending','approved')) then
+      raise exception 'An identity document is required for review';
+    end if;
+    if not exists (select 1 from public.host_verification_documents where property_id=p_property_id and document_type in ('ownership_proof','management_authority','business_registration') and review_status in ('pending','approved')) then
+      raise exception 'Ownership or management authority evidence is required for review';
+    end if;
     select count(*) into v_doc_count from public.host_verification_documents
     where property_id=p_property_id and review_status='pending';
     select count(*) into v_media_count from public.property_media
@@ -455,6 +492,7 @@ end;
 $fn$;
 
 -- Keep all new tables tenant-scoped. Staff may read; only owners/managers edit listing content.
+alter table public.host_terms_acceptances enable row level security;
 alter table public.property_buildings enable row level security;
 alter table public.room_units enable row level security;
 alter table public.room_beds enable row level security;
@@ -467,6 +505,11 @@ alter table public.property_media enable row level security;
 alter table public.host_verification_documents enable row level security;
 alter table public.nearby_places enable row level security;
 alter table public.property_verification_events enable row level security;
+
+create policy host_terms_acceptances_read on public.host_terms_acceptances for select to authenticated
+  using (user_id=(select auth.uid()) or private.has_admin_aal2());
+create policy host_terms_acceptances_insert on public.host_terms_acceptances for insert to authenticated
+  with check (user_id=(select auth.uid()) and private.is_verified_user() and private.can_manage_property_settings(property_id));
 
 create policy amenity_catalog_read on public.amenity_catalog for select to anon,authenticated using (is_active=true);
 create policy property_buildings_read on public.property_buildings for select to authenticated
@@ -533,10 +576,16 @@ create policy property_safety_manage on public.property_safety_declarations for 
 
 create policy property_media_read on public.property_media for select to authenticated
   using (private.can_manage_property(property_id) or private.has_admin_aal2());
-create policy property_media_manage on public.property_media for all to authenticated
+create policy property_media_insert on public.property_media for insert to authenticated
+  with check (uploaded_by=(select auth.uid()) and private.is_verified_user() and private.can_manage_property_settings(property_id)
+    and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')));
+create policy property_media_update on public.property_media for update to authenticated
   using (private.is_verified_user() and private.can_manage_property_settings(property_id)
     and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')))
   with check (private.is_verified_user() and private.can_manage_property_settings(property_id)
+    and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')));
+create policy property_media_delete on public.property_media for delete to authenticated
+  using (private.is_verified_user() and private.can_manage_property_settings(property_id)
     and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')));
 
 create policy host_documents_read on public.host_verification_documents for select to authenticated
@@ -565,8 +614,11 @@ grant insert,update,delete on public.property_buildings,public.room_units,public
   public.property_amenities,public.room_amenities,public.property_facilities,
   public.property_safety_declarations,public.property_media,public.nearby_places to authenticated;
 grant select,insert on public.host_verification_documents to authenticated;
+grant select,insert on public.host_terms_acceptances to authenticated;
 grant usage,select on sequence public.property_verification_events_id_seq to authenticated;
 grant update (suburb,other_property_type,legal_business_name,check_in_time,check_out_time,operating_status,accessibility_notes,guest_rules,cancellation_policy,previewed_at,host_accuracy_confirmed_at,amenities_none_confirmed,facilities_none_confirmed,safety_none_confirmed,nearby_none_confirmed) on public.properties to authenticated;
+grant update (room_length,room_width,dimension_unit) on public.room_types to authenticated;
+grant insert (room_length,room_width,dimension_unit) on public.room_types to authenticated;
 grant insert (property_id,name,description,max_adults,max_children,bed_configuration,room_kind,pricing_unit,room_area,area_unit,bathroom_type,bathroom_count,accessibility_notes,inventory_unit) on public.room_types to authenticated;
 grant update (name,description,max_adults,max_children,bed_configuration,room_kind,pricing_unit,room_area,area_unit,bathroom_type,bathroom_count,accessibility_notes,inventory_unit) on public.room_types to authenticated;
 
