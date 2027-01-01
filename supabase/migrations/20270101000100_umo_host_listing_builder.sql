@@ -218,7 +218,7 @@ create table if not exists public.property_media (
     check (media_category in ('exterior','interior','room','bathroom','amenity','facility','safety','surroundings')),
   storage_path text not null unique,
   caption text,
-  alt_text text not null,
+  alt_text text not null check (length(trim(alt_text))>0),
   sort_order integer not null default 0,
   is_cover boolean not null default false,
   moderation_status text not null default 'pending'
@@ -258,7 +258,7 @@ create table if not exists public.nearby_places (
   property_id uuid not null references public.properties(id) on delete cascade,
   name text not null,
   category text not null,
-  distance_value numeric(8,2),
+  distance_value numeric(8,2) check (distance_value is null or distance_value>=0),
   distance_unit text check (distance_unit is null or distance_unit in ('m','km')),
   distance_source text not null default 'host_supplied'
     check (distance_source in ('host_supplied','platform_calculated')),
@@ -497,11 +497,12 @@ begin
 
   if not exists (
     select 1 from public.host_verification_documents d
-    where d.property_id=p_property_id and d.document_type='identity_document'
+    where d.property_id=p_property_id and d.document_type='identity_document' and d.review_status in ('pending','approved')
   ) or not exists (
     select 1 from public.host_verification_documents d
     where d.property_id=p_property_id
       and d.document_type in ('ownership_proof','management_authority','business_registration')
+      and d.review_status in ('pending','approved')
   ) then
     raise exception 'Upload host identity and proof of ownership or management authority';
   end if;
@@ -568,7 +569,7 @@ begin
 
   if not exists (
     select 1 from public.property_media m where m.property_id=p_property_id
-      and m.room_type_id is null and m.is_cover
+      and m.room_type_id is null and m.is_cover and m.moderation_status<>'rejected'
   ) then raise exception 'Upload and select a property cover photo'; end if;
 
   if exists (
@@ -642,12 +643,12 @@ begin
     where property_id=p_property_id and review_status='pending';
     select count(*) into v_media_count from public.property_media
     where property_id=p_property_id and moderation_status='pending';
-    if v_doc_count=0 and not exists (
-      select 1 from public.host_verification_documents where property_id=p_property_id and review_status='approved' and document_type='identity_document'
-    ) then raise exception 'An approved host identity document is required'; end if;
-    if v_doc_count=0 and not exists (
-      select 1 from public.host_verification_documents where property_id=p_property_id and review_status='approved' and document_type in ('ownership_proof','management_authority','business_registration')
-    ) then raise exception 'Approved ownership or management authority evidence is required'; end if;
+    if not exists (select 1 from public.host_verification_documents where property_id=p_property_id and document_type='identity_document' and review_status in ('pending','approved')) then
+      raise exception 'An identity document is required for review';
+    end if;
+    if not exists (select 1 from public.host_verification_documents where property_id=p_property_id and document_type in ('ownership_proof','management_authority','business_registration') and review_status in ('pending','approved')) then
+      raise exception 'Ownership or management authority evidence is required for review';
+    end if;
     if v_media_count=0 and not exists (
       select 1 from public.property_media where property_id=p_property_id and moderation_status='approved'
     ) then raise exception 'Review listing photos before approval'; end if;
