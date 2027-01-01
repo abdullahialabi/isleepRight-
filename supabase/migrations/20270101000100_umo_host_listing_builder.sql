@@ -269,6 +269,88 @@ create table if not exists public.property_verification_events (
 create index if not exists property_verification_events_property_idx
   on public.property_verification_events(property_id, created_at desc);
 
+create or replace function public.create_room_type_with_inventory(
+  p_property_id uuid,
+  p_name text,
+  p_description text,
+  p_room_kind text,
+  p_pricing_unit text,
+  p_max_adults smallint,
+  p_max_children smallint,
+  p_room_area numeric,
+  p_area_unit text,
+  p_room_length numeric,
+  p_room_width numeric,
+  p_dimension_unit text,
+  p_bathroom_type text,
+  p_bathroom_count smallint,
+  p_accessibility_notes text,
+  p_unit_label text,
+  p_bed_type text,
+  p_bunk_upper integer default 0,
+  p_bunk_lower integer default 0
+)
+returns uuid
+language plpgsql
+security invoker
+set search_path = ''
+as $fn$
+declare
+  v_room_id uuid;
+  v_unit_id uuid;
+  v_i integer;
+begin
+  if (select auth.uid()) is null or not private.is_verified_user()
+     or not private.can_manage_property_settings(p_property_id) then
+    raise exception 'Verified property owner or manager access required';
+  end if;
+  if not exists(select 1 from public.properties where id=p_property_id and status in ('draft','rejected')) then
+    raise exception 'Property is not editable';
+  end if;
+  if nullif(trim(coalesce(p_name,'')),'') is null or nullif(trim(coalesce(p_unit_label,'')),'') is null then
+    raise exception 'Room type and physical unit labels are required';
+  end if;
+  if p_room_area is null or p_room_area<=0 or p_room_length is null or p_room_length<=0
+     or p_room_width is null or p_room_width<=0 then raise exception 'Positive room dimensions are required'; end if;
+  if p_bed_type='bunk' and coalesce(p_bunk_upper,0)+coalesce(p_bunk_lower,0)<1 then
+    raise exception 'At least one upper or lower bunk sleeping place is required';
+  end if;
+  if p_bed_type<>'bunk' and p_bed_type not in ('single','double','queen','king','sofa_bed','twin','cot','other') then
+    raise exception 'Unsupported bed type';
+  end if;
+
+  insert into public.room_types(
+    property_id,name,description,room_kind,pricing_unit,inventory_unit,max_adults,max_children,
+    room_area,area_unit,room_length,room_width,dimension_unit,bathroom_type,bathroom_count,
+    accessibility_notes,bed_configuration
+  ) values (
+    p_property_id,trim(p_name),nullif(trim(coalesce(p_description,'')),''),p_room_kind,p_pricing_unit,p_pricing_unit,
+    p_max_adults,p_max_children,p_room_area,p_area_unit,p_room_length,p_room_width,p_dimension_unit,
+    p_bathroom_type,p_bathroom_count,nullif(trim(coalesce(p_accessibility_notes,'')),''),
+    case when p_bed_type='bunk' then 'Bunk beds' else p_bed_type end
+  ) returning id into v_room_id;
+
+  insert into public.room_units(property_id,room_type_id,unit_label)
+  values(p_property_id,v_room_id,trim(p_unit_label)) returning id into v_unit_id;
+
+  if p_bed_type='bunk' then
+    for v_i in 1..coalesce(p_bunk_upper,0) loop
+      insert into public.room_beds(room_unit_id,bed_type,bunk_position) values(v_unit_id,'bunk','upper');
+    end loop;
+    for v_i in 1..coalesce(p_bunk_lower,0) loop
+      insert into public.room_beds(room_unit_id,bed_type,bunk_position) values(v_unit_id,'bunk','lower');
+    end loop;
+  else
+    insert into public.room_beds(room_unit_id,bed_type,bunk_position) values(v_unit_id,p_bed_type,'not_bunk');
+  end if;
+
+  return v_room_id;
+end;
+$fn$;
+
+revoke all on function public.create_room_type_with_inventory(uuid,text,text,text,text,smallint,smallint,numeric,text,numeric,numeric,text,text,smallint,text,text,text,integer,integer) from public,anon,authenticated;
+grant execute on function public.create_room_type_with_inventory(uuid,text,text,text,text,smallint,smallint,numeric,text,numeric,numeric,text,text,smallint,text,text,text,integer,integer) to authenticated;
+
 -- A host can only confirm a preview after the listing has been saved.
 create or replace function public.confirm_property_listing_preview(p_property_id uuid)
 returns boolean
@@ -438,6 +520,9 @@ begin
     raise exception 'Administrator MFA (AAL2) is required';
   end if;
   if p_decision not in ('approved','rejected') then raise exception 'Decision must be approved or rejected'; end if;
+  if p_decision='rejected' and nullif(trim(coalesce(p_decision_note,'')),'') is null then
+    raise exception 'A recorded reason is required when requesting changes';
+  end if;
 
   select * into p from public.properties where id=p_property_id for update;
   if not found or p.status<>'pending_review' then raise exception 'Property is not awaiting review'; end if;
