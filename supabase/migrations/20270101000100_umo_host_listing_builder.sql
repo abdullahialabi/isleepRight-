@@ -313,6 +313,7 @@ create table if not exists public.nearby_places (
   check (latitude is null or latitude between -90 and 90),
   check (longitude is null or longitude between -180 and 180)
 );
+create unique index if not exists nearby_places_id_property_unique on public.nearby_places(id,property_id);
 create index if not exists nearby_places_property_idx on public.nearby_places(property_id);
 
 create table if not exists public.property_verification_events (
