@@ -763,7 +763,7 @@ create policy property_safety_manage on public.property_safety_declarations for 
     and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')));
 
 create policy property_media_read on public.property_media for select to authenticated
-  using (private.can_manage_property(property_id) or private.has_admin_aal2());
+  using (private.can_manage_property_settings(property_id) or private.has_admin_aal2());
 create policy property_media_insert on public.property_media for insert to authenticated
   with check (uploaded_by=(select auth.uid()) and private.is_verified_user() and private.can_manage_property_settings(property_id)
     and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')));
@@ -844,7 +844,7 @@ begin
   if sensitive then
     return private.can_manage_property_settings(property_uuid) or private.has_admin_aal2();
   end if;
-  return private.can_manage_property(property_uuid) or private.has_admin_aal2();
+  return private.can_manage_property_settings(property_uuid) or private.has_admin_aal2();
 end;
 $fn$;
 revoke all on function private.can_access_property_storage_object(text,boolean) from public,anon,authenticated;
