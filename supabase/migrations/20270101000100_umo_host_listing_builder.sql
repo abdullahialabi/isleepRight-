@@ -17,7 +17,26 @@ alter table public.properties
   add column if not exists amenities_none_confirmed boolean not null default false,
   add column if not exists facilities_none_confirmed boolean not null default false,
   add column if not exists safety_none_confirmed boolean not null default false,
-  add column if not exists nearby_none_confirmed boolean not null default false;
+  add column if not exists nearby_none_confirmed boolean not null default false,
+  add column if not exists short_summary text,
+  add column if not exists target_guest_types text[] not null default '{}',
+  add column if not exists languages_spoken text[] not null default '{}',
+  add column if not exists landmark text,
+  add column if not exists hide_exact_address_until_booking boolean not null default false,
+  add column if not exists reception_hours text,
+  add column if not exists quiet_hours text,
+  add column if not exists minimum_guest_age smallint check (minimum_guest_age is null or minimum_guest_age between 0 and 100),
+  add column if not exists smoking_policy text,
+  add column if not exists pets_policy text,
+  add column if not exists children_policy text,
+  add column if not exists parking_policy text,
+  add column if not exists payment_methods text[] not null default '{}',
+  add column if not exists emergency_contact_name text,
+  add column if not exists emergency_contact_phone text,
+  add column if not exists onsite_contact_name text,
+  add column if not exists onsite_contact_phone text,
+  add column if not exists guest_support_email text,
+  add column if not exists guest_support_phone text;
 
 alter table public.room_types
   add column if not exists room_kind text not null default 'private'
@@ -36,7 +55,13 @@ alter table public.room_types
     check (inventory_unit in ('room','bed')),
   add column if not exists room_length numeric(10,2) check (room_length is null or room_length>0),
   add column if not exists room_width numeric(10,2) check (room_width is null or room_width>0),
-  add column if not exists dimension_unit text not null default 'm' check (dimension_unit in ('m','ft'));
+  add column if not exists dimension_unit text not null default 'm' check (dimension_unit in ('m','ft')),
+  add column if not exists gender_policy text not null default 'not_applicable'
+    check (gender_policy in ('mixed','female_only','male_only','not_applicable')),
+  add column if not exists locker_security_notes text,
+  add column if not exists capacity_override_note text,
+  add column if not exists capacity_override_status text not null default 'not_required'
+    check (capacity_override_status in ('not_required','pending','approved','rejected'));
 
 do $constraint$
 begin
@@ -101,10 +126,14 @@ create index if not exists room_units_property_idx on public.room_units(property
 create table if not exists public.room_beds (
   id uuid primary key default gen_random_uuid(),
   room_unit_id uuid not null references public.room_units(id) on delete cascade,
-  bed_type text not null check (bed_type in ('single','double','queen','king','bunk','sofa_bed','twin','cot','other')),
+  bed_type text not null check (bed_type in ('single','double','queen','king','bunk','sofa_bed','twin','cot','crib','rollaway','other')),
   bunk_position text not null default 'not_bunk'
     check (bunk_position in ('not_bunk','upper','lower')),
   label text,
+  bunk_frame_label text,
+  bed_length_cm numeric(7,2) check (bed_length_cm is null or bed_length_cm>0),
+  bed_width_cm numeric(7,2) check (bed_width_cm is null or bed_width_cm>0),
+  dimensions_approximate boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check ((bed_type = 'bunk' and bunk_position in ('upper','lower')) or
@@ -159,6 +188,7 @@ create table if not exists public.property_amenities (
   availability_status text not null
     check (availability_status in ('available','unavailable','on_request','not_confirmed')),
   notes text,
+  quantity integer check (quantity is null or quantity>=0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique(property_id, amenity_id)
@@ -170,6 +200,7 @@ create table if not exists public.room_amenities (
   availability_status text not null
     check (availability_status in ('available','unavailable','on_request','not_confirmed')),
   notes text,
+  quantity integer check (quantity is null or quantity>=0),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique(room_type_id, amenity_id)
@@ -185,6 +216,8 @@ create table if not exists public.property_facilities (
   availability_status text not null default 'available'
     check (availability_status in ('available','unavailable','on_request','not_confirmed')),
   opening_hours text,
+  dimensions text,
+  facility_details jsonb not null default '{}'::jsonb,
   location_notes text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -201,6 +234,8 @@ create table if not exists public.property_safety_declarations (
   quantity integer check (quantity is null or quantity >= 0),
   location_notes text,
   notes text,
+  inspection_date date,
+  last_confirmed_at timestamptz not null default now(),
   location_area text not null default 'common_area'
     check (location_area in ('common_area','corridor','kitchen','reception','exterior','bedroom','bathroom','other')),
   created_at timestamptz not null default now(),
@@ -215,7 +250,7 @@ create table if not exists public.property_media (
   property_id uuid not null references public.properties(id) on delete cascade,
   room_type_id uuid references public.room_types(id) on delete cascade,
   media_category text not null
-    check (media_category in ('exterior','interior','room','bathroom','amenity','facility','safety','surroundings')),
+    check (media_category in ('exterior','reception','lounge','kitchen','dining','interior','room','bathroom','amenity','facility','safety','pool','fireplace','garden','parking','view','surroundings','nearby_area')),
   storage_path text not null unique,
   caption text,
   alt_text text not null check (length(trim(alt_text))>0),
@@ -232,6 +267,7 @@ create table if not exists public.property_media (
          (media_category not in ('room','bathroom') and room_type_id is null)),
   foreign key (room_type_id,property_id) references public.room_types(id,property_id) on delete cascade
 );
+alter table public.property_safety_declarations add column if not exists evidence_media_id uuid references public.property_media(id) on delete set null;
 create index if not exists property_media_property_idx on public.property_media(property_id, sort_order);
 create unique index if not exists property_media_one_cover_idx on public.property_media(property_id) where is_cover;
 
@@ -239,7 +275,7 @@ create table if not exists public.host_verification_documents (
   id uuid primary key default gen_random_uuid(),
   property_id uuid not null references public.properties(id) on delete cascade,
   document_type text not null
-    check (document_type in ('identity_document','ownership_proof','management_authority','business_registration')),
+    check (document_type in ('identity_document','ownership_proof','management_authority','business_registration','address_evidence')),
   storage_path text not null unique,
   original_filename text not null,
   review_status text not null default 'pending'
@@ -803,9 +839,9 @@ grant insert,update,delete on public.property_buildings,public.room_units,public
 grant select,insert on public.host_verification_documents to authenticated;
 grant select,insert on public.host_terms_acceptances to authenticated;
 grant usage,select on sequence public.property_verification_events_id_seq to authenticated;
-grant update (suburb,other_property_type,legal_business_name,check_in_time,check_out_time,operating_status,accessibility_notes,guest_rules,cancellation_policy,previewed_at,host_accuracy_confirmed_at,amenities_none_confirmed,facilities_none_confirmed,safety_none_confirmed,nearby_none_confirmed) on public.properties to authenticated;
-grant update (room_length,room_width,dimension_unit) on public.room_types to authenticated;
-grant insert (room_length,room_width,dimension_unit) on public.room_types to authenticated;
+grant update (suburb,other_property_type,legal_business_name,check_in_time,check_out_time,operating_status,accessibility_notes,guest_rules,cancellation_policy,previewed_at,host_accuracy_confirmed_at,amenities_none_confirmed,facilities_none_confirmed,safety_none_confirmed,nearby_none_confirmed,short_summary,target_guest_types,languages_spoken,landmark,hide_exact_address_until_booking,reception_hours,quiet_hours,minimum_guest_age,smoking_policy,pets_policy,children_policy,parking_policy,payment_methods,emergency_contact_name,emergency_contact_phone,onsite_contact_name,onsite_contact_phone,guest_support_email,guest_support_phone) on public.properties to authenticated;
+grant update (room_length,room_width,dimension_unit,gender_policy,locker_security_notes,capacity_override_note,capacity_override_status) on public.room_types to authenticated;
+grant insert (room_length,room_width,dimension_unit,gender_policy,locker_security_notes,capacity_override_note,capacity_override_status) on public.room_types to authenticated;
 grant insert (property_id,name,description,max_adults,max_children,bed_configuration,room_kind,pricing_unit,room_area,area_unit,bathroom_type,bathroom_count,accessibility_notes,inventory_unit) on public.room_types to authenticated;
 grant update (name,description,max_adults,max_children,bed_configuration,room_kind,pricing_unit,room_area,area_unit,bathroom_type,bathroom_count,accessibility_notes,inventory_unit) on public.room_types to authenticated;
 
