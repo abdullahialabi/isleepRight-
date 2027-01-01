@@ -257,7 +257,14 @@ on public.room_types to authenticated;
 grant select on public.property_amenities,public.room_amenities,public.property_facilities,
   public.property_safety_declarations,public.property_media,public.property_nearby_places to anon;
 
--- Never expose private host contact, organisation, exact address, coordinates or reviewer data by direct table query.
+-- Remove broad table grants, then expose only the columns needed by public and authenticated guest views.
+revoke select on table public.properties from anon,authenticated;
+grant select (id,name,slug,description,property_type,website,country_code,province,city,status,is_published,created_at,updated_at,
+  short_summary,check_in_time,check_out_time,reception_hours,quiet_hours,age_restrictions,smoking_policy,pets_policy,children_policy,parking_details)
+on public.properties to anon;
+grant select (id,organization_id,name,slug,description,property_type,website,country_code,province,city,status,is_published,created_at,updated_at)
+on public.properties to authenticated;
+-- Explicitly revoke any older column-level grants to sensitive fields as well.
 revoke select (address_line_1,address_line_2,latitude,longitude,postal_code,email,phone,organization_id,reviewed_at,reviewed_by,verification_note)
 on public.properties from anon;
 revoke select (address_line_1,address_line_2,latitude,longitude,postal_code,email,phone,reviewed_at,reviewed_by,verification_note)
