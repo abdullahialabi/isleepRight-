@@ -222,6 +222,7 @@ create table if not exists public.property_media (
   moderation_status text not null default 'pending'
     check (moderation_status in ('pending','approved','rejected')),
   moderation_note text,
+  rights_confirmed boolean not null default false,
   uploaded_by uuid not null references auth.users(id) on delete restrict,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
