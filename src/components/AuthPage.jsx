@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, LockKeyhole, Mail, ShieldCheck, UserRound } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase.js';
 
-export default function AuthPage({ session, adminPortal = false, recoveryMode = false, onBack, onSignOut, onAdmin, onRecoveryComplete }) {
+export default function AuthPage({ session, adminPortal = false, hostFlow = false, recoveryMode = false, onBack, onSignOut, onAdmin, onRecoveryComplete }) {
   const [mode, setMode] = useState(() => new URLSearchParams(window.location.search).get('verify') === '1' ? 'verify_email' : 'sign_in');
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
@@ -30,6 +30,7 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
   const [adminCheckBusy, setAdminCheckBusy] = useState(false);
 
   const client = getSupabaseClient();
+  const authRedirectUrl = hostFlow ? 'https://app.isleepright.com/?host=1' : 'https://app.isleepright.com/';
 
   useEffect(() => {
     if (recoveryMode) {
@@ -143,7 +144,7 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
       if (!adminPortal && mode === 'sign_in') {
         const { error: otpError } = await client.auth.signInWithOtp({
           email: email.trim(),
-          options: { shouldCreateUser: false, emailRedirectTo: 'https://app.isleepright.com/' },
+          options: { shouldCreateUser: false, emailRedirectTo: authRedirectUrl },
         });
         if (otpError) {
           if (otpError.status === 429 || /rate limit|too many|captcha|network|fetch|smtp|email provider|internal server|security purposes|wait .* seconds/i.test(otpError.message || '')) throw otpError;
@@ -169,7 +170,7 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
               emergency_contact_name: emergencyContactName.trim(),
               emergency_contact_phone: emergencyContactPhone.trim(),
             },
-            emailRedirectTo: 'https://app.isleepright.com/',
+            emailRedirectTo: authRedirectUrl,
           },
         });
         if (otpError) {
@@ -191,7 +192,7 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
         });
         if (verifyError) throw verifyError;
         if (!data.session) throw new Error('Your email was verified, but we could not start your session. Please request another code.');
-        window.location.assign('https://app.isleepright.com/');
+        window.location.assign(authRedirectUrl);
         return;
       } else if (mode === 'sign_up') {
         const { data, error: authError } = await client.auth.signUp({
@@ -208,7 +209,7 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
               emergency_contact_name: emergencyContactName.trim(),
               emergency_contact_phone: emergencyContactPhone.trim(),
             },
-            emailRedirectTo: 'https://app.isleepright.com',
+            emailRedirectTo: authRedirectUrl,
           },
         });
         if (authError) throw authError;
@@ -222,7 +223,7 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
           throw new Error('Email confirmation is not enabled. Configure email verification before registering.');
         }
         if (window.location.hostname !== 'app.isleepright.com') {
-          window.location.assign('https://app.isleepright.com/?verify=1&email=' + encodeURIComponent(email.trim()));
+          window.location.assign(authRedirectUrl + (hostFlow ? '&' : '?') + 'verify=1&email=' + encodeURIComponent(email.trim()));
           return;
         }
         setVerificationCode('');
@@ -236,7 +237,7 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
         });
         if (verifyError) throw verifyError;
         if (!data.session) throw new Error('Your email was verified, but we could not start your session. Please sign in.');
-        window.location.assign('https://app.isleepright.com');
+        window.location.assign(authRedirectUrl);
         return;
       } else if (mode === 'update_password') {
         const { error: authError } = await client.auth.updateUser({ password });
