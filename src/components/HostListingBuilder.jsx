@@ -356,6 +356,8 @@ export default function HostListingBuilder({ property: initialProperty, canManag
     setBusy(true); setError('');
     try {
       const file=docForm.file;
+      if(file.size>10*1024*1024) throw new Error('Verification documents must be 10 MB or smaller.');
+      if(!['application/pdf','image/jpeg','image/png'].includes(file.type)) throw new Error('Use a PDF, JPEG or PNG verification document.');
       const path=property.id+'/'+docForm.document_type+'/'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
       const {error:uploadError}=await client.storage.from('host-verification').upload(path,file,{contentType:file.type,upsert:false});
       if(uploadError) throw uploadError;
