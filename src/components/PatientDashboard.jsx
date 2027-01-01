@@ -3,7 +3,7 @@ import { ArrowRight, CalendarCheck, Compass, ShieldCheck, UserRound } from 'luci
 import { getSupabaseClient } from '../lib/supabase.js';
 import logo from '../../i seleep right logo_edited.jpg';
 
-export default function PatientDashboard({ session, onBookings, onExplore, onSignOut }) {
+export default function PatientDashboard({ session, onBookings, onExplore, onHost, onSignOut }) {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [profileError, setProfileError] = useState('');
@@ -40,6 +40,7 @@ export default function PatientDashboard({ session, onBookings, onExplore, onSig
         </div>
         <div className="patient-dashboard-actions">
           <button onClick={onExplore}>Explore stays</button>
+          <button onClick={onHost}>List your property</button>
           <button onClick={onBookings}>My bookings</button>
           <button onClick={onSignOut}>Sign out</button>
         </div>
