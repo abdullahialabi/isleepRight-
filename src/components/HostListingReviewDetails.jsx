@@ -57,7 +57,16 @@ export default function HostListingReviewDetails({ property, onClose }) {
   return <section className="admin-ops-panel host-review-details">
     <div className="partner-workspace-section-title"><div><div className="eyebrow">FULL LISTING REVIEW</div><h2>{property.name}</h2><p>{[property.city,property.province].filter(Boolean).join(', ')} · {property.property_type}</p></div><button className="auth-secondary" onClick={onClose}><ArrowLeft size={15}/> Back to review queue</button></div>
     <h3>Property identity and policies</h3>
-    <p>{property.description}</p>
+    <p><strong>{property.short_summary}</strong></p><p>{property.description}</p>
+    <p>Legal / business name: {property.legal_business_name||'Not supplied'} · Operating status: {property.operating_status}</p>
+    <p>Exact address hidden from guests until booking: {property.hide_exact_address_until_booking?'Yes':'No'}</p>
+    <p>Landmark / directions: {property.landmark||'Not supplied'} · Reception: {property.reception_hours||'Not supplied'} · Quiet hours: {property.quiet_hours||'Not supplied'}</p>
+    <p>Target guests: {(property.target_guest_types||[]).join(', ')||'Not supplied'} · Languages: {(property.languages_spoken||[]).join(', ')||'Not supplied'}</p>
+    <p>Smoking: {property.smoking_policy} · Pets: {property.pets_policy} · Children: {property.children_policy} · Parking: {property.parking_policy} · Minimum age: {property.minimum_guest_age??'Not set'}</p>
+    <p>Payment methods: {(property.payment_methods||[]).join(', ')}</p>
+    <p>Host contact: {property.email||'—'} / {property.phone||'—'} · Guest support: {property.guest_support_email||'—'} / {property.guest_support_phone||'—'}</p>
+    <p>Emergency contact: {property.emergency_contact_name||'—'} {property.emergency_contact_phone||'—'} · On-site contact: {property.onsite_contact_name||'—'} {property.onsite_contact_phone||'—'}</p>
+    <p>Accessibility: {property.accessibility_notes||'Not supplied'} · Emergency instructions: {property.host_emergency_instructions||'Not supplied'}</p>
     <p><MapPin size={14}/> {[property.address_line_1,property.address_line_2,property.suburb,property.city,property.province,property.postal_code,property.country_code].filter(Boolean).join(', ')}</p>
     {property.latitude!=null&&property.longitude!=null&&<p><a href={'https://www.google.com/maps/search/?api=1&query='+property.latitude+','+property.longitude} target="_blank" rel="noreferrer">Open property map pin</a></p>}
     <p>Check-in: {property.check_in_time||'Not supplied'} · Check-out: {property.check_out_time||'Not supplied'}</p>
@@ -72,8 +81,8 @@ export default function HostListingReviewDetails({ property, onClose }) {
       {units.filter(unit=>unit.room_type_id===room.id).map(unit=><p key={unit.id}>{unit.unit_label}: {beds.filter(bed=>bed.room_unit_id===unit.id).map(bed=>bed.bed_type+' '+(bed.bunk_position!=='not_bunk'?bed.bunk_frame_label+' '+bed.bunk_position+' berth':'')+(bed.bed_length_cm&&bed.bed_width_cm?' '+bed.bed_length_cm+'×'+bed.bed_width_cm+' cm':'')).join(', ')}</p>)}
     </article>)}
     <h3>Amenities</h3>
-    {amenities.map(item=><p key={item.id}>{catalog.find(a=>a.id===item.amenity_id)?.name||'Amenity'} · {item.availability_status} · {item.notes}</p>)}
-    <h3>Room amenities</h3>{roomAmenities.map(item=><p key={item.id}>{rooms.find(room=>room.id===item.room_type_id)?.name} · {catalog.find(a=>a.id===item.amenity_id)?.name||'Amenity'} · {item.availability_status} · {item.notes}</p>)}
+    {amenities.map(item=><p key={item.id}>{catalog.find(a=>a.id===item.amenity_id)?.name||'Amenity'} · {item.availability_status}{item.quantity!=null?' · Qty '+item.quantity:''} · {item.notes}</p>)}
+    <h3>Room amenities</h3>{roomAmenities.map(item=><p key={item.id}>{rooms.find(room=>room.id===item.room_type_id)?.name} · {catalog.find(a=>a.id===item.amenity_id)?.name||'Amenity'} · {item.availability_status}{item.quantity!=null?' · Qty '+item.quantity:''} · {item.notes}</p>)}
     <h3>Facilities</h3>{facilities.map(item=><p key={item.id}>{item.name} · {item.availability_status} · {item.description} · Dimensions: {item.dimensions} · Hours: {item.opening_hours} · Details: {item.facility_details?.details} · Rules: {item.rules}</p>)}
     <h3>Safety declarations</h3><p className="muted">Host declarations only; they are not independently certified by this record.</p>{safety.map(item=><p key={item.id}>{item.equipment_type} · {item.availability_status} · Qty {item.quantity??'—'} · {item.location_area} · {item.location_notes} · Inspection {item.inspection_date||'not recorded'} · Last confirmed {item.last_confirmed_at?new Date(item.last_confirmed_at).toLocaleDateString():'not recorded'} · {item.equipment_details} {item.cctv_coverage_areas?.length?'CCTV coverage: '+item.cctv_coverage_areas.join(', '):''} {item.evidence_media_id&&mediaUrls[item.evidence_media_id]&&<a href={mediaUrls[item.evidence_media_id]} target="_blank" rel="noreferrer">Evidence photo</a>}</p>)}
     <h3><Image size={16}/> Photographs and media</h3>
