@@ -486,7 +486,10 @@ returns setof public.properties
 language sql stable security definer set search_path = ''
 as $fn$
  select p.* from public.properties p
- where (select auth.uid()) is not null and private.can_manage_property(p.id)
+ where (select auth.uid()) is not null and (
+   exists(select 1 from public.organization_memberships om where om.organization_id=p.organization_id and om.user_id=(select auth.uid()) and om.role='owner' and om.status='active')
+   or exists(select 1 from public.property_members pm where pm.property_id=p.id and pm.user_id=(select auth.uid()) and pm.status='active')
+ )
  order by p.created_at desc;
 $fn$;
 revoke all on function public.get_partner_properties() from public,anon;
