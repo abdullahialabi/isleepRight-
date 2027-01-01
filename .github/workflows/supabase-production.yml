@@ -89,6 +89,9 @@ jobs:
       - name: Provision private property media and evidence buckets
         run: supabase seed buckets --remote="$SUPABASE_PROJECT_ID" --yes
 
+      - name: Run Supabase database advisors
+        run: supabase db advisors --remote="$SUPABASE_PROJECT_ID"
+
       - name: Deploy administrator invitation function
         run: supabase functions deploy invite-administrator --remote="$SUPABASE_PROJECT_ID" --yes
 
