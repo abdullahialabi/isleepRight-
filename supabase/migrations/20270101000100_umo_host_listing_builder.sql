@@ -307,6 +307,7 @@ create table if not exists public.property_safety_declarations (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   check (equipment_type <> 'cctv' or location_area not in ('bedroom','bathroom')),
+  check (equipment_type <> 'cctv' or not (cctv_coverage_areas && array['bedroom','bathroom','private_room','guest_room']::text[])),
   foreign key (room_type_id,property_id) references public.room_types(id,property_id) on delete cascade
 );
 create index if not exists property_safety_property_idx on public.property_safety_declarations(property_id);
@@ -315,6 +316,7 @@ create table if not exists public.property_media (
   id uuid primary key default gen_random_uuid(),
   property_id uuid not null references public.properties(id) on delete cascade,
   room_type_id uuid references public.room_types(id) on delete cascade,
+  amenity_id uuid references public.amenity_catalog(id) on delete set null,
   media_category text not null
     check (media_category in ('exterior','reception','lounge','kitchen','dining','interior','room','bathroom','amenity','facility','safety','pool','fireplace','garden','parking','view','surroundings','nearby_area')),
   storage_path text not null unique,
@@ -330,8 +332,9 @@ create table if not exists public.property_media (
   uploaded_by uuid not null references auth.users(id) on delete restrict,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
-  check ((media_category in ('room','bathroom') and room_type_id is not null) or
-         (media_category not in ('room','bathroom') and room_type_id is null)),
+  check ((media_category in ('room','bathroom') and room_type_id is not null and amenity_id is null) or
+         (media_category='amenity' and amenity_id is not null) or
+         (media_category not in ('room','bathroom','amenity') and room_type_id is null and amenity_id is null)),
   foreign key (room_type_id,property_id) references public.room_types(id,property_id) on delete cascade
 );
 alter table public.property_safety_declarations add column if not exists evidence_media_id uuid references public.property_media(id) on delete set null;
