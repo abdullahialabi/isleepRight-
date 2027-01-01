@@ -25,9 +25,10 @@ export default function HostListingReviewDetails({ property, onClose }) {
           client.from('host_verification_documents').select('*').eq('property_id',id),
           client.from('nearby_places').select('*').eq('property_id',id),
           client.from('amenity_catalog').select('id,name,category'),
+          client.from('room_amenities').select('*'),
         ]);
         const failed=queries.find(q=>q.error);if(failed)throw failed.error;
-        const [rooms,buildings,units,amenities,facilities,safety,media,documents,nearby,catalog]=queries.map(q=>q.data||[]);
+        const [rooms,buildings,units,amenities,facilities,safety,media,documents,nearby,catalog,roomAmenities]=queries.map(q=>q.data||[]);
         const unitIds=units.map(u=>u.id);
         const bedsResult=unitIds.length?await client.from('room_beds').select('*').in('room_unit_id',unitIds):{data:[],error:null};
         if(bedsResult.error)throw bedsResult.error;
@@ -39,7 +40,7 @@ export default function HostListingReviewDetails({ property, onClose }) {
           const {data:result}=await client.storage.from('host-verification').createSignedUrl(item.storage_path,900);
           return [item.id,result?.signedUrl||''];
         }));
-        if(active)setData({rooms,buildings,units,beds:bedsResult.data||[],amenities,facilities,safety,media,documents,nearby,catalog,mediaUrls:Object.fromEntries(mediaUrls),documentUrls:Object.fromEntries(documentUrls)});
+        if(active)setData({rooms,buildings,units,beds:bedsResult.data||[],amenities,facilities,safety,media,documents,nearby,catalog,roomAmenities:roomAmenities.filter(item=>rooms.some(room=>room.id===item.room_type_id)),mediaUrls:Object.fromEntries(mediaUrls),documentUrls:Object.fromEntries(documentUrls)});
       }catch(e){if(active)setError(e?.message||'Listing evidence could not be loaded.');}
       finally{if(active)setLoading(false);}
     };
@@ -50,7 +51,7 @@ export default function HostListingReviewDetails({ property, onClose }) {
   if(loading)return <section className="admin-ops-panel"><p>Loading complete listing and evidence…</p></section>;
   if(error)return <section className="admin-ops-panel"><div className="auth-error">{error}</div><button className="auth-secondary" onClick={onClose}>Close</button></section>;
   if(!data)return null;
-  const {rooms,buildings,units,beds,amenities,facilities,safety,media,documents,nearby,catalog,mediaUrls,documentUrls}=data;
+  const {rooms,buildings,units,beds,amenities,facilities,safety,media,documents,nearby,catalog,roomAmenities,mediaUrls,documentUrls}=data;
   return <section className="admin-ops-panel host-review-details">
     <div className="partner-workspace-section-title"><div><div className="eyebrow">FULL LISTING REVIEW</div><h2>{property.name}</h2><p>{[property.city,property.province].filter(Boolean).join(', ')} · {property.property_type}</p></div><button className="auth-secondary" onClick={onClose}><ArrowLeft size={15}/> Back to review queue</button></div>
     <h3>Property identity and policies</h3>
@@ -69,6 +70,7 @@ export default function HostListingReviewDetails({ property, onClose }) {
     </article>)}
     <h3>Amenities</h3>
     {amenities.map(item=><p key={item.id}>{catalog.find(a=>a.id===item.amenity_id)?.name||'Amenity'} · {item.availability_status} · {item.notes}</p>)}
+    <h3>Room amenities</h3>{roomAmenities.map(item=><p key={item.id}>{rooms.find(room=>room.id===item.room_type_id)?.name} · {catalog.find(a=>a.id===item.amenity_id)?.name||'Amenity'} · {item.availability_status} · {item.notes}</p>)}
     <h3>Facilities</h3>{facilities.map(item=><p key={item.id}>{item.name} · {item.availability_status} · {item.description} · Rules: {item.rules}</p>)}
     <h3>Safety declarations</h3><p className="muted">Host declarations only; they are not independently certified by this record.</p>{safety.map(item=><p key={item.id}>{item.equipment_type} · {item.availability_status} · Qty {item.quantity??'—'} · {item.location_area} · {item.location_notes}</p>)}
     <h3><Image size={16}/> Photographs and media</h3>
