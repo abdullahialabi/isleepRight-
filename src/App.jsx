@@ -29,7 +29,8 @@ function App() {
   const isAdminHost = window.location.hostname === 'admin.isleepright.com';
   const isWwwHost = window.location.hostname === 'www.isleepright.com';
   const isAppHost = window.location.hostname === 'app.isleepright.com';
-  const [page, setPage] = useState(() => isAdminHost ? 'auth' : isAppHost ? (new URLSearchParams(window.location.search).get('payment') === 'return' ? 'payment-return' : new URLSearchParams(window.location.search).get('auth') === '1' ? 'auth' : 'dashboard') : 'home');
+  const hostFlow = new URLSearchParams(window.location.search).get('host') === '1';
+  const [page, setPage] = useState(() => isAdminHost ? 'auth' : isAppHost ? (hostFlow ? 'partner-apply' : new URLSearchParams(window.location.search).get('payment') === 'return' ? 'payment-return' : new URLSearchParams(window.location.search).get('auth') === '1' ? 'auth' : 'dashboard') : 'home');
   const [selected, setSelected] = useState(stays[0]);
   const [query, setQuery] = useState('Cape Town');
   const [guests, setGuests] = useState('2 guests');
@@ -143,11 +144,16 @@ function App() {
 
   if (isAppHost) {
     if (sessionLoading) return <main className="patient-loading">Preparing your iSleepRight dashboard…</main>;
+    if (hostFlow) {
+      if (page === 'auth') return <div className="patient-app-shell"><AuthPage session={session} adminPortal={false} hostFlow recoveryMode={passwordRecovery} onBack={() => go('partner-apply')} onSignOut={signOut} onAdmin={() => {}} onRecoveryComplete={() => setPasswordRecovery(false)}/></div>;
+      if (page === 'provider') return <PartnerWorkspacePage session={session} onBack={() => window.location.replace('https://isleepright.com')} onSignIn={() => go('auth')} onApply={() => go('partner-apply')}/>;
+      return <PartnerApplicationPage session={session} onBack={() => window.location.replace('https://isleepright.com')} onSignIn={() => go('auth')} onPartner={() => go('provider')}/>;
+    }
     if (!session) return <div className="patient-app-shell"><AuthPage session={null} adminPortal={false} recoveryMode={passwordRecovery} onBack={() => window.location.replace('https://isleepright.com')} onSignOut={signOut} onAdmin={() => {}} onRecoveryComplete={() => setPasswordRecovery(false)}/></div>;
     if (page === 'booking') return <div className="patient-app-shell"><GuestBookingsPage session={session} onBack={() => go('dashboard')} onSignIn={() => go('auth')}/></div>;
     if (page === 'payment-return') return <div className="patient-app-shell"><PaymentReturnPage onViewBookings={() => { window.history.replaceState({}, '', '/'); go('booking'); }}/></div>;
     if (page === 'auth') return <div className="patient-app-shell"><AuthPage session={session} adminPortal={false} recoveryMode={passwordRecovery} onBack={() => go('dashboard')} onSignOut={signOut} onAdmin={() => {}} onRecoveryComplete={() => setPasswordRecovery(false)}/></div>;
-    return <PatientDashboard session={session} onBookings={() => go('booking')} onExplore={() => window.location.replace('https://isleepright.com')} onSignOut={signOut}/>;
+    return <PatientDashboard session={session} onBookings={() => go('booking')} onExplore={() => window.location.replace('https://isleepright.com')} onHost={() => window.location.assign('https://app.isleepright.com/?host=1')} onSignOut={signOut}/>;
   }
 
   if (isAdminHost) {
@@ -211,13 +217,13 @@ function App() {
 
     {page === 'booking' && <GuestBookingsPage session={session} onBack={() => go('home')} onSignIn={() => openAuth('booking')}/>}
 
-    {page === 'auth' && <AuthPage session={session} adminPortal={false} recoveryMode={passwordRecovery} onBack={() => { setPasswordRecovery(false); go(authReturnPage); }} onSignOut={signOut} onAdmin={() => go('admin')} onRecoveryComplete={() => setPasswordRecovery(false)}/>}
+    {page === 'auth' && <AuthPage session={session} adminPortal={false} hostFlow={authReturnPage === 'partner-apply' || authReturnPage === 'provider'} recoveryMode={passwordRecovery} onBack={() => { setPasswordRecovery(false); go(authReturnPage); }} onSignOut={signOut} onAdmin={() => go('admin')} onRecoveryComplete={() => setPasswordRecovery(false)}/>}
 
-    {page === 'partner-apply' && <PartnerApplicationPage session={session} onBack={() => go('home')} onSignIn={() => openAuth('home')} onPartner={() => go('provider')}/>}
+    {page === 'partner-apply' && <PartnerApplicationPage session={session} onBack={() => go('home')} onSignIn={() => openAuth('partner-apply')} onPartner={() => go('provider')}/>}
 
     {page === 'help' && <main className="page-wrap narrow-page"><div className="eyebrow">WHATSAPP GUEST SUPPORT</div><h1>How can we help?</h1><p className="muted">Contact the iSleepRight support team on WhatsApp for help with your account, stay or reservation.</p>{whatsappSupportNumber ? <a className="primary-btn whatsapp-cta" href={`https://wa.me/${whatsappSupportNumber}?text=${encodeURIComponent('Hello iSleepRight, I need help with my stay or account.')}`} target="_blank" rel="noreferrer"><WhatsAppIcon/> Start a WhatsApp chat</a> : <div className="booking-note"><WhatsAppIcon/><span>The WhatsApp support number still needs to be configured before guests can start a support chat.</span></div>}<button className="primary-btn" onClick={()=>go('home')}>Back to iSleepRight</button></main>}
 
-    {page === 'provider' && <PartnerWorkspacePage session={session} onBack={() => go('home')} onSignIn={() => go('auth')} onApply={() => go('partner-apply')}/>}
+    {page === 'provider' && <PartnerWorkspacePage session={session} onBack={() => go('home')} onSignIn={() => openAuth('provider')} onApply={() => go('partner-apply')}/>}
     {page === 'admin' && <AdminApplicationsPage session={session} onBack={() => go('home')} onAccount={() => openAuth('home')}/>}
 
     <footer className="site-footer"><div className="footer-top"><div className="brand footer-brand"><img className="brand-logo" src={logo} alt="iSleepRight" /></div><p>Book with confidence. Pay with protection.<br/>Stay with peace of mind.</p><div className="footer-links"><button onClick={()=>go('discover')}>Explore stays</button><button onClick={()=>go('provider')}>Partner with us</button></div></div><div className="footer-bottom"><span>© 2026 iSleepRight · Blue Eagle Corp Pty Ltd</span><span>Marketplace preview · Live availability and reservation holds · No real payments</span></div></footer>
