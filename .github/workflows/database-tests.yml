@@ -24,7 +24,7 @@ jobs:
       - name: Start local Supabase
         id: start-supabase
         timeout-minutes: 8
-        run: supabase start -x studio,mail,analytics,pooler,realtime,functions,rest --ignore-health-check --debug
+        run: supabase start -x studio,mailpit,supavisor,realtime,edge-runtime,logflare,postgres-meta,vector,imgproxy --ignore-health-check --debug
 
       - name: Apply migrations and run pgTAP tests
         run: supabase test db
