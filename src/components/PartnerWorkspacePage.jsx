@@ -49,6 +49,7 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
 
   const client = getSupabaseClient();
   const canManage = memberships.some(item => ['owner', 'manager'].includes(item.role));
+  const canCreateProperty = memberships.some(item => item.role === 'owner');
 
   const loadWorkspace = async () => {
     if (!client || !session) {
@@ -246,13 +247,13 @@ export default function PartnerWorkspacePage({ session, onBack, onSignIn, onAppl
                     {property.status === 'pending_review' && <span className="partner-published-note"><Clock3 size={14}/> Awaiting review</span>}
                   </div>
                   <PropertyInventoryManager property={property} canManage={canManage} editable={['draft', 'rejected'].includes(property.status)}/>
-                  {canManage && ['draft', 'rejected'].includes(property.status) && <HostListingBuilder property={property} busy={busy} onSubmitForReview={() => submitForReview(property)}/ >}
+                  {canManage && ['draft', 'rejected'].includes(property.status) && <HostListingBuilder property={property} busy={busy} onSubmitForReview={() => submitForReview(property)} />}
                 </article>
               ))}
             </div>
           </section>
 
-          {canManage && (
+          {canCreateProperty && (
             <section className="partner-workspace-card">
               <div className="eyebrow">{editingId ? 'EDIT PROPERTY DRAFT' : 'NEW PROPERTY'}</div>
               <h2>{editingId ? 'Update your draft.' : 'Create a property draft.'}</h2>
