@@ -20,8 +20,8 @@ In the correct Supabase project (`ummydvrqtyuqcnbgclrq)):
 
 - [ ] Set Site URL to `https://isleepright.abdulmercury.workers.dev`.
 - [ ] Add the exact production origin and required callback paths to the redirect allowlist.
-- [ ] Verify email/password sign-in and require email confirmation.
-- [ ] Configure production SMTP and test confirmation, recovery and invitation email delivery.
+- [ ] Verify guest email-code sign-in and registration; verify invitation-only administrator password sign-in with TOTP MFA.
+- [ ] Configure production SMTP and test guest one-time-code, administrator recovery and invitation email delivery. Ensure the Magic Link template displays `{{ .Token }}`.
 - [ ] Enable TOTP MFA.
 - [ ] Configure CAPTCHA and appropriate rate limits for sign-up, sign-in and password recovery.
 
