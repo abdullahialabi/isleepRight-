@@ -143,15 +143,13 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
       if (!adminPortal && mode === 'sign_in') {
         const { error: otpError } = await client.auth.signInWithOtp({
           email: email.trim(),
-          options: { shouldCreateUser: false },
+          options: { shouldCreateUser: false, emailRedirectTo: 'https://app.isleepright.com/' },
         });
         if (otpError) {
-          if (/user not found|no user|not registered|invalid login credentials/i.test(otpError.message || '')) {
-            setAccountNotFound(true);
-            setMessage('We could not find a guest account with this email address. Create an account to continue.');
-            return;
-          }
-          throw otpError;
+          if (/rate limit|too many|captcha|network|fetch|smtp|email provider|internal server/i.test(otpError.message || '')) throw otpError;
+          setAccountNotFound(true);
+          setMessage('We could not send a sign-in code for this email. If you have not registered, create a guest account. If you already have an account, use the same email and sign-in method you registered with.');
+          return;
         }
         setVerificationCode('');
         setMode('verify_sign_in');
@@ -171,6 +169,7 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
               emergency_contact_name: emergencyContactName.trim(),
               emergency_contact_phone: emergencyContactPhone.trim(),
             },
+            emailRedirectTo: 'https://app.isleepright.com/',
           },
         });
         if (otpError) {
