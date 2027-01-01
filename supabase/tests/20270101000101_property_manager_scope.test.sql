@@ -22,7 +22,7 @@ select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000001'
 select set_config('request.jwt.claims','{"sub":"40000000-0000-4000-8000-000000000001","role":"authenticated","aal":"aal1"}',true);
 set local role authenticated;
 select ok(
- public.assign_property_manager('40000000-0000-4000-8000-000000000020','manager-scope@example.test','manager'),
+ public.assign_property_manager('40000000-0000-4000-8000-000000000020','manager-scope@example.test','manager') is not null,
  'owner can assign a manager to one property'
 );
 
