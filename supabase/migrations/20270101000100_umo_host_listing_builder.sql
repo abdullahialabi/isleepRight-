@@ -60,7 +60,7 @@ create table if not exists public.room_units (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (room_type_id, unit_label),
-  foreign key (building_id, property_id) references public.property_buildings(id, property_id) on delete set null,
+  foreign key (building_id, property_id) references public.property_buildings(id, property_id) on delete set null (building_id),
   foreign key (room_type_id, property_id) references public.room_types(id, property_id) on delete cascade
 );
 create index if not exists room_units_property_idx on public.room_units(property_id, room_type_id);
