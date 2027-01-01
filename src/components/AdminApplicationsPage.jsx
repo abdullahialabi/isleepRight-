@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, Mail, ShieldCheck, UserPlus, XCircle } from 'lucide-react';
 import { getSupabaseClient } from '../lib/supabase.js';
+import HostListingReviewDetails from './HostListingReviewDetails.jsx';
 
 export default function AdminApplicationsPage({ session, onBack, onAccount }) {
   const [access, setAccess] = useState('checking');
   const [applications, setApplications] = useState([]);
   const [pendingProperties, setPendingProperties] = useState([]);
+  const [selectedReviewPropertyId, setSelectedReviewPropertyId] = useState('');
   const [loading, setLoading] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [noteById, setNoteById] = useState({});
@@ -185,6 +187,7 @@ export default function AdminApplicationsPage({ session, onBack, onAccount }) {
           </section>
 
           <section className="admin-ops-panel">
+            {selectedReviewPropertyId && pendingProperties.find(item => item.id === selectedReviewPropertyId) && <HostListingReviewDetails property={pendingProperties.find(item => item.id === selectedReviewPropertyId)} onClose={() => setSelectedReviewPropertyId('')}/>}
             <div className="admin-ops-panel-heading"><div><div className="eyebrow">PROPERTY VERIFICATION</div><h2>Listings awaiting review</h2></div><span className="admin-count">{pendingProperties.length}</span></div>
             {loading && <p className="muted">Loading listings…</p>}
             {!loading && pendingProperties.length === 0 && <div className="admin-empty"><CheckCircle2 size={20}/><span>No property listings are awaiting review.</span></div>}
@@ -193,6 +196,7 @@ export default function AdminApplicationsPage({ session, onBack, onAccount }) {
                 <article className="admin-application" key={property.id}>
                   <div className="admin-application-title"><div><h3>{property.name}</h3><span>{[property.city, property.province].filter(Boolean).join(', ')} · {property.property_type}</span></div><span className="status-chip">Pending review</span></div>
                   {property.description && <p className="admin-application-message">{property.description}</p>}
+                  <button className="auth-secondary" onClick={() => setSelectedReviewPropertyId(property.id)}>Inspect complete listing, documents and photographs</button>
                   <label className="auth-input"><span>VERIFICATION NOTE (OPTIONAL)</span><textarea className="partner-notes" rows={2} maxLength={2000} value={propertyNoteById[property.id] || ''} onChange={e => setPropertyNoteById(current => ({ ...current, [property.id]: e.target.value }))} placeholder="Record verification findings or required changes…"/></label>
                   <div className="admin-application-actions">
                     <button className="admin-reject-btn" onClick={() => reviewProperty(property, 'rejected')} disabled={propertyBusyId === property.id}><XCircle size={15}/> Request changes</button>
