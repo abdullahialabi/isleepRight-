@@ -346,6 +346,11 @@ create or replace function public.create_room_type_with_inventory(
   p_accessibility_notes text,
   p_unit_label text,
   p_bed_type text,
+  p_capacity_override_note text,
+  p_bed_length_cm numeric,
+  p_bed_width_cm numeric,
+  p_dimensions_approximate boolean,
+  p_bunk_frame_count integer default 0,
   p_bunk_upper integer default 0,
   p_bunk_lower integer default 0
 )
@@ -380,19 +385,26 @@ begin
   if p_bed_type='bunk' and coalesce(p_bunk_upper,0)+coalesce(p_bunk_lower,0)<1 then
     raise exception 'At least one upper or lower bunk sleeping place is required';
   end if;
-  if p_bed_type<>'bunk' and p_bed_type not in ('single','double','queen','king','sofa_bed','twin','cot','other') then
+  if p_bed_type='bunk' and (coalesce(p_bunk_frame_count,0)<greatest(coalesce(p_bunk_upper,0),coalesce(p_bunk_lower,0))) then
+    raise exception 'Bunk frame count must cover all upper and lower berths';
+  end if;
+  if p_bunk_upper<0 or p_bunk_lower<0 or p_bunk_frame_count<0 then
+    raise exception 'Bunk counts cannot be negative';
+  end if;
+  if p_bed_type<>'bunk' and p_bed_type not in ('single','double','queen','king','sofa_bed','twin','cot','crib','rollaway','other') then
     raise exception 'Unsupported bed type';
   end if;
 
   insert into public.room_types(
     property_id,name,description,room_kind,pricing_unit,inventory_unit,max_adults,max_children,
     room_area,area_unit,room_length,room_width,dimension_unit,bathroom_type,bathroom_count,
-    accessibility_notes,bed_configuration
+    accessibility_notes,bed_configuration,gender_policy,locker_security_notes,capacity_override_note
   ) values (
     p_property_id,trim(p_name),nullif(trim(coalesce(p_description,'')),''),p_room_kind,p_pricing_unit,p_pricing_unit,
     p_max_adults,p_max_children,p_room_area,p_area_unit,p_room_length,p_room_width,p_dimension_unit,
     p_bathroom_type,p_bathroom_count,nullif(trim(coalesce(p_accessibility_notes,'')),''),
-    case when p_bed_type='bunk' then 'Bunk beds' else p_bed_type end
+    case when p_bed_type='bunk' then 'Bunk beds' else p_bed_type end,
+    'not_applicable',null,nullif(trim(coalesce(p_capacity_override_note,'')),'')
   ) returning id into v_room_id;
 
   insert into public.room_units(property_id,room_type_id,unit_label)
@@ -400,21 +412,24 @@ begin
 
   if p_bed_type='bunk' then
     for v_i in 1..coalesce(p_bunk_upper,0) loop
-      insert into public.room_beds(room_unit_id,bed_type,bunk_position) values(v_unit_id,'bunk','upper');
+      insert into public.room_beds(room_unit_id,bed_type,bunk_position,bunk_frame_label,bed_length_cm,bed_width_cm,dimensions_approximate)
+      values(v_unit_id,'bunk','upper','Bunk '||v_i,p_bed_length_cm,p_bed_width_cm,coalesce(p_dimensions_approximate,false));
     end loop;
     for v_i in 1..coalesce(p_bunk_lower,0) loop
-      insert into public.room_beds(room_unit_id,bed_type,bunk_position) values(v_unit_id,'bunk','lower');
+      insert into public.room_beds(room_unit_id,bed_type,bunk_position,bunk_frame_label,bed_length_cm,bed_width_cm,dimensions_approximate)
+      values(v_unit_id,'bunk','lower','Bunk '||v_i,p_bed_length_cm,p_bed_width_cm,coalesce(p_dimensions_approximate,false));
     end loop;
   else
-    insert into public.room_beds(room_unit_id,bed_type,bunk_position) values(v_unit_id,p_bed_type,'not_bunk');
+    insert into public.room_beds(room_unit_id,bed_type,bunk_position,bed_length_cm,bed_width_cm,dimensions_approximate)
+    values(v_unit_id,p_bed_type,'not_bunk',p_bed_length_cm,p_bed_width_cm,coalesce(p_dimensions_approximate,false));
   end if;
 
   return v_room_id;
 end;
 $fn$;
 
-revoke all on function public.create_room_type_with_inventory(uuid,text,text,text,text,smallint,smallint,numeric,text,numeric,numeric,text,text,smallint,text,text,text,integer,integer) from public,anon,authenticated;
-grant execute on function public.create_room_type_with_inventory(uuid,text,text,text,text,smallint,smallint,numeric,text,numeric,numeric,text,text,smallint,text,text,text,integer,integer) to authenticated;
+revoke all on function public.create_room_type_with_inventory(uuid,text,text,text,text,smallint,smallint,numeric,text,numeric,numeric,text,text,smallint,text,text,text,text,numeric,numeric,boolean,integer,integer,integer) from public,anon,authenticated;
+grant execute on function public.create_room_type_with_inventory(uuid,text,text,text,text,smallint,smallint,numeric,text,numeric,numeric,text,text,smallint,text,text,text,text,numeric,numeric,boolean,integer,integer,integer) to authenticated;
 
 -- A host can only confirm a preview after the listing has been saved.
 create or replace function public.upsert_property_calendar(
