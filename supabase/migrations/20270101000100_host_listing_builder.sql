@@ -731,6 +731,81 @@ begin
 end;
 $function$;
 
+drop trigger if exists properties_listing_audit on public.properties;
+create trigger properties_listing_audit after insert or update or delete on public.properties for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists room_types_listing_audit on public.room_types;
+create trigger room_types_listing_audit after insert or update or delete on public.room_types for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists property_buildings_listing_audit on public.property_buildings;
+create trigger property_buildings_listing_audit after insert or update or delete on public.property_buildings for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists room_units_listing_audit on public.room_units;
+create trigger room_units_listing_audit after insert or update or delete on public.room_units for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists beds_listing_audit on public.beds;
+create trigger beds_listing_audit after insert or update or delete on public.beds for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists property_amenities_listing_audit on public.property_amenities;
+create trigger property_amenities_listing_audit after insert or update or delete on public.property_amenities for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists room_amenities_listing_audit on public.room_amenities;
+create trigger room_amenities_listing_audit after insert or update or delete on public.room_amenities for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists property_facilities_listing_audit on public.property_facilities;
+create trigger property_facilities_listing_audit after insert or update or delete on public.property_facilities for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists property_safety_declarations_listing_audit on public.property_safety_declarations;
+create trigger property_safety_declarations_listing_audit after insert or update or delete on public.property_safety_declarations for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists property_media_listing_audit on public.property_media;
+create trigger property_media_listing_audit after insert or update or delete on public.property_media for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists property_nearby_places_listing_audit on public.property_nearby_places;
+create trigger property_nearby_places_listing_audit after insert or update or delete on public.property_nearby_places for each row execute function private.audit_property_listing_change();
+
+drop trigger if exists property_authority_documents_listing_audit on public.property_authority_documents;
+create trigger property_authority_documents_listing_audit after insert or update or delete on public.property_authority_documents for each row execute function private.audit_property_listing_change();
+
+-- Audit listing edits without copying sensitive values or storage paths into the audit log.
+create or replace function private.audit_property_listing_change()
+returns trigger language plpgsql security definer set search_path = ''
+as $fn$
+declare
+  old_data jsonb;
+  new_data jsonb;
+  row_data jsonb;
+  property_key uuid;
+  target_key text;
+  changed text[];
+begin
+  if tg_op='DELETE' then
+    old_data:=to_jsonb(old);
+    row_data:=old_data;
+    changed:=array(select jsonb_object_keys(old_data));
+  elsif tg_op='INSERT' then
+    new_data:=to_jsonb(new);
+    row_data:=new_data;
+    changed:=array(select jsonb_object_keys(new_data));
+  else
+    old_data:=to_jsonb(old);
+    new_data:=to_jsonb(new);
+    row_data:=new_data;
+    select coalesce(array_agg(n.key order by n.key),'{}'::text[]) into changed
+    from jsonb_each(new_data) n
+    where n.value is distinct from old_data->n.key;
+  end if;
+
+  target_key:=coalesce(row_data->>'id',row_data->>'room_type_id',row_data->>'room_unit_id');
+  property_key:=coalesce(nullif(row_data->>'property_id','')::uuid,nullif(row_data->>'id','')::uuid);
+  insert into public.audit_events(actor_user_id,action,target_type,target_id,metadata)
+  values((select auth.uid()),'property_listing_record_'||lower(tg_op),tg_table_name,target_key,
+    jsonb_build_object('property_id',property_key,'changed_fields',changed,'operation',lower(tg_op)));
+  if tg_op='DELETE' then return old; end if;
+  return new;
+end;
+$fn$;
+
 -- Storage objects are governed by RLS; provision both buckets as PRIVATE through the Storage API.
 create policy "property evidence upload by assigned owner" on storage.objects for insert to authenticated
 with check (bucket_id='property-evidence' and exists (
