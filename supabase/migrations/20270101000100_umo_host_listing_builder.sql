@@ -552,7 +552,6 @@ create policy nearby_places_manage on public.nearby_places for all to authentica
 create policy property_verification_events_read on public.property_verification_events for select to authenticated
   using (private.has_admin_aal2() or private.can_manage_property(property_id));
 
-revoke all on all tables in schema public from anon,authenticated;
 grant select on public.amenity_catalog to anon,authenticated;
 grant select on public.property_buildings,public.room_units,public.room_beds,
   public.property_amenities,public.room_amenities,public.property_facilities,
@@ -563,8 +562,9 @@ grant insert,update,delete on public.property_buildings,public.room_units,public
   public.property_safety_declarations,public.property_media,public.nearby_places to authenticated;
 grant select,insert on public.host_verification_documents to authenticated;
 grant usage,select on sequence public.property_verification_events_id_seq to authenticated;
-grant select,insert,update on public.properties to authenticated;
-grant select,insert,update on public.room_types to authenticated;
+grant update (suburb,other_property_type,legal_business_name,check_in_time,check_out_time,operating_status,accessibility_notes,guest_rules,cancellation_policy,previewed_at,host_accuracy_confirmed_at,amenities_none_confirmed,facilities_none_confirmed,safety_none_confirmed,nearby_none_confirmed) on public.properties to authenticated;
+grant insert (property_id,name,description,max_adults,max_children,bed_configuration,room_kind,pricing_unit,room_area,area_unit,bathroom_type,bathroom_count,accessibility_notes,inventory_unit) on public.room_types to authenticated;
+grant update (name,description,max_adults,max_children,bed_configuration,room_kind,pricing_unit,room_area,area_unit,bathroom_type,bathroom_count,accessibility_notes,inventory_unit) on public.room_types to authenticated;
 
 revoke all on function public.confirm_property_listing_preview(uuid) from public,anon,authenticated;
 grant execute on function public.confirm_property_listing_preview(uuid) to authenticated;
@@ -581,7 +581,7 @@ values
 on conflict (id) do update set public=false,file_size_limit=excluded.file_size_limit,
   allowed_mime_types=excluded.allowed_mime_types;
 
-create or replace function private.can_access_property_storage_object(object_name text)
+create or replace function private.can_access_property_storage_object(object_name text, sensitive boolean default false)
 returns boolean
 language plpgsql
 stable
@@ -597,11 +597,14 @@ begin
     return false;
   end if;
   property_uuid := property_folder::uuid;
+  if sensitive then
+    return private.can_manage_property_settings(property_uuid) or private.has_admin_aal2();
+  end if;
   return private.can_manage_property(property_uuid) or private.has_admin_aal2();
 end;
 $fn$;
-revoke all on function private.can_access_property_storage_object(text) from public,anon,authenticated;
-grant execute on function private.can_access_property_storage_object(text) to authenticated;
+revoke all on function private.can_access_property_storage_object(text,boolean) from public,anon,authenticated;
+grant execute on function private.can_access_property_storage_object(text,boolean) to authenticated;
 
 create policy property_media_objects_select on storage.objects for select to authenticated
   using (bucket_id='property-media' and private.can_access_property_storage_object(name));
@@ -618,17 +621,17 @@ create policy property_media_objects_delete on storage.objects for delete to aut
     and private.is_verified_user());
 
 create policy host_verification_objects_select on storage.objects for select to authenticated
-  using (bucket_id='host-verification' and private.can_access_property_storage_object(name));
+  using (bucket_id='host-verification' and private.can_access_property_storage_object(name,false));
 create policy host_verification_objects_insert on storage.objects for insert to authenticated
-  with check (bucket_id='host-verification' and private.can_access_property_storage_object(name)
+  with check (bucket_id='host-verification' and private.can_access_property_storage_object(name,true)
     and private.is_verified_user());
 create policy host_verification_objects_update on storage.objects for update to authenticated
-  using (bucket_id='host-verification' and private.can_access_property_storage_object(name)
+  using (bucket_id='host-verification' and private.can_access_property_storage_object(name,true)
     and private.is_verified_user())
-  with check (bucket_id='host-verification' and private.can_access_property_storage_object(name)
+  with check (bucket_id='host-verification' and private.can_access_property_storage_object(name,true)
     and private.is_verified_user());
 create policy host_verification_objects_delete on storage.objects for delete to authenticated
-  using (bucket_id='host-verification' and private.can_access_property_storage_object(name)
+  using (bucket_id='host-verification' and private.can_access_property_storage_object(name,true)
     and private.is_verified_user());
 
 grant all privileges on all tables in schema public to service_role;
