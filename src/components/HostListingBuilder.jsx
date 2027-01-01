@@ -109,7 +109,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
       if (c.length && !amenityForm.amenity_id) setAmenityForm(current => ({...current,amenity_id:c[0].id}));
       if (r.length && !mediaForm.room_type_id) setMediaForm(current => ({...current,room_type_id:r[0].id}));
       const mediaUrls = await Promise.all(m.map(async item => {
-        const { data } = await client.storage.from('property-media').createSignedUrl(item.storage_path,3600);
+        const { data } = await client.storage.from('property-media').createSignedUrl(item.optimized_storage_path || item.storage_path,3600);
         return [item.id,data?.signedUrl || ''];
       }));
       setSignedMedia(Object.fromEntries(mediaUrls));
@@ -303,16 +303,32 @@ export default function HostListingBuilder({ property: initialProperty, canManag
     setBusy(true); setError('');
     try {
       const file=mediaForm.file;
-      const path=property.id+'/'+mediaForm.media_category+'/'+crypto.randomUUID()+'-'+file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+      if(file.size>10*1024*1024) throw new Error('Images must be 10 MB or smaller.');
+      if(!['image/jpeg','image/png','image/webp'].includes(file.type)) throw new Error('Use a JPEG, PNG or WebP image.');
+      let optimizedBlob=file;
+      if(typeof createImageBitmap==='function') {
+        const bitmap=await createImageBitmap(file);
+        if(bitmap.width<400||bitmap.height<300) {bitmap.close();throw new Error('Image dimensions must be at least 400 × 300 pixels.');}
+        const scale=Math.min(1,2000/Math.max(bitmap.width,bitmap.height));
+        const canvas=document.createElement('canvas');canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+        const context=canvas.getContext('2d');context.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close();
+        optimizedBlob=await new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Image optimisation failed.')),'image/webp',0.82));
+      }
+      const token=crypto.randomUUID();
+      const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,'_');
+      const path=property.id+'/'+mediaForm.media_category+'/'+token+'-original-'+safeName;
+      const optimizedPath=property.id+'/'+mediaForm.media_category+'/'+token+'-preview.webp';
       const {error:uploadError}=await client.storage.from('property-media').upload(path,file,{contentType:file.type,upsert:false});
       if(uploadError) throw uploadError;
+      const {error:optimizedError}=await client.storage.from('property-media').upload(optimizedPath,optimizedBlob,{contentType:'image/webp',upsert:false});
+      if(optimizedError) {await client.storage.from('property-media').remove([path]);throw optimizedError;}
       const user=await client.auth.getUser();
       const {error:rowError}=await client.from('property_media').insert({
         property_id:property.id,room_type_id:['room','bathroom'].includes(mediaForm.media_category)?mediaForm.room_type_id:null,
-        media_category:mediaForm.media_category,storage_path:path,caption:mediaForm.caption || null,alt_text:mediaForm.alt_text.trim(),rights_confirmed:Boolean(mediaForm.rights_confirmed),
+        media_category:mediaForm.media_category,storage_path:path,optimized_storage_path:optimizedPath,caption:mediaForm.caption || null,alt_text:mediaForm.alt_text.trim(),rights_confirmed:Boolean(mediaForm.rights_confirmed),
         sort_order:media.length,is_cover:mediaForm.media_category==='exterior' && !media.some(item=>item.is_cover),uploaded_by:user.data.user.id,
       });
-      if(rowError) { await client.storage.from('property-media').remove([path]); throw rowError; }
+      if(rowError) { await client.storage.from('property-media').remove([path,optimizedPath]); throw rowError; }
       setMediaForm(current=>({...current,caption:'',alt_text:'',file:null}));
       setMessage('Photo uploaded. It remains private until the listing is reviewed.');
       await load();
@@ -345,7 +361,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
     if (!window.confirm('Remove this photo from the draft?')) return;
     setBusy(true);
     const {error:e}=await client.from('property_media').delete().eq('id',item.id);
-    if(!e) await client.storage.from('property-media').remove([item.storage_path]);
+    if(!e) await client.storage.from('property-media').remove([item.storage_path,...(item.optimized_storage_path?[item.optimized_storage_path]:[])]);
     setBusy(false); if(e) setError(e.message); else await load();
   };
   const moveMedia = async (item,direction) => {
@@ -513,14 +529,14 @@ export default function HostListingBuilder({ property: initialProperty, canManag
       </div>}
 
       {tab==='photos' && <div className="host-builder-section">
-        <h3>Property and room photographs</h3><p className="muted">Use current, accurate photographs. Every image needs descriptive alt text. Images remain private until reviewed and approved.</p>
+        <h3>Property and room photographs</h3><p className="muted">Use current, accurate photographs. Every image needs descriptive alt text and usage-rights confirmation. Original files are retained privately; an optimised WebP preview is generated. Malware scanning is not yet connected, so uploads remain private pending human review.</p>
         <form className="property-mini-form" onSubmit={uploadMedia}>
-          {select('PHOTO CATEGORY',mediaForm.media_category,v=>setMediaForm(s=>({...s,media_category:v})),['exterior','interior','room','bathroom','amenity','facility','safety','surroundings'])}
+          {select('PHOTO CATEGORY',mediaForm.media_category,v=>setMediaForm(s=>({...s,media_category:v})),['exterior','reception','lounge','kitchen','dining','interior','room','bathroom','amenity','facility','safety','pool','fireplace','garden','parking','view','surroundings','nearby_area'])}
           {['room','bathroom'].includes(mediaForm.media_category)&&select('ROOM TYPE',mediaForm.room_type_id,v=>setMediaForm(s=>({...s,room_type_id:v})),rooms.map(r=>({value:r.id,label:r.name})))}
           {field('CAPTION',mediaForm.caption,v=>setMediaForm(s=>({...s,caption:v})))}{field('ALT TEXT / IMAGE DESCRIPTION',mediaForm.alt_text,v=>setMediaForm(s=>({...s,alt_text:v})),{required:true})}
           <label className="property-checkbox"><input type="checkbox" checked={mediaForm.rights_confirmed} onChange={e=>setMediaForm(s=>({...s,rights_confirmed:e.target.checked}))}/> I own this image or have permission to use it in this listing.</label>
-          <label className="auth-input"><span>IMAGE FILE (JPG, PNG OR WEBP · MAX 10 MB)</span><input type="file" accept="image/jpeg,image/png,image/webp" onChange={e=>setMediaForm(s=>({...s,file:e.target.files?.[0]||null}))} required/></label>
-          <button className="primary-btn" disabled={!editable||busy||!mediaForm.file||!mediaForm.rights_confirmed}><ImagePlus size={15}/> Upload photo</button>
+          <label className="auth-input"><span>IMAGE FILE (JPG, PNG OR WEBP · MAX 10 MB)</span><input type="file" accept="image/jpeg,image/png,image/webp" capture="environment" onChange={e=>setMediaForm(s=>({...s,file:e.target.files?.[0]||null}))} required/></label>
+          <button className="primary-btn" disabled={!editable||busy||!mediaForm.file||!mediaForm.rights_confirmed}><ImagePlus size={15}/> {busy?'Uploading and optimising…':'Upload photo'}</button>
         </form>
         <div className="host-media-grid">{media.map(item=><article className="host-media-card" key={item.id}>{signedMedia[item.id]&&<img src={signedMedia[item.id]} alt={item.alt_text}/>}<strong>{item.media_category.replaceAll('_',' ')}</strong><small>{item.caption||item.alt_text}</small><small>{item.moderation_status}{item.is_cover?' · Cover photo':''} · Rights {item.rights_confirmed?'confirmed':'not confirmed'}</small><div className="host-media-actions"><button className="auth-secondary" onClick={()=>moveMedia(item,-1)} disabled={!editable||busy}>Move earlier</button><button className="auth-secondary" onClick={()=>moveMedia(item,1)} disabled={!editable||busy}>Move later</button></div>{!item.room_type_id&&<button className="auth-secondary" onClick={()=>markCover(item)} disabled={!editable||busy}>Set as cover</button>}<button className="auth-secondary" onClick={()=>removeMedia(item)} disabled={!editable||busy}><Trash2 size={13}/> Remove</button></article>)}</div>
       </div>}
