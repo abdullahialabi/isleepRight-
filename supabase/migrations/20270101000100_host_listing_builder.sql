@@ -325,9 +325,22 @@ begin
  if org_id is null then raise exception 'Property not found'; end if;
  if not private.is_org_member(org_id,'owner') then raise exception 'Only the organisation owner can assign property managers'; end if;
  if p_role not in ('manager','staff') then raise exception 'Role must be manager or staff'; end if;
- if p_role='staff' then p_permissions:=coalesce(p_permissions,'{}'::jsonb) || jsonb_build_object('listing_manage',false,'inventory_manage',false); end if;
+ if p_role='staff' then
+   p_permissions:=jsonb_build_object('listing_manage',false,'inventory_manage',false,
+     'reservations_manage',coalesce((p_permissions->>'reservations_manage')::boolean,true),
+     'guest_contact',coalesce((p_permissions->>'guest_contact')::boolean,true));
+ else
+   p_permissions:=jsonb_build_object('listing_manage',coalesce((p_permissions->>'listing_manage')::boolean,true),
+     'inventory_manage',coalesce((p_permissions->>'inventory_manage')::boolean,true),
+     'reservations_manage',coalesce((p_permissions->>'reservations_manage')::boolean,true),
+     'guest_contact',coalesce((p_permissions->>'guest_contact')::boolean,true));
+ end if;
  select id into target_user from auth.users where lower(email)=lower(trim(p_email));
  if target_user is null then raise exception 'This email does not have an iSleepRight account yet. Ask the person to register first.'; end if;
+ if target_user=(select auth.uid()) then raise exception 'You cannot assign your own account as a property manager or staff member'; end if;
+ if exists(select 1 from public.organization_memberships where organization_id=org_id and user_id=target_user and role='owner') then
+   raise exception 'An organisation owner cannot be downgraded through property assignment';
+ end if;
  insert into public.organization_memberships(organization_id,user_id,role,status,invited_by)
  values(org_id,target_user,p_role::public.membership_role,'active',(select auth.uid()))
  on conflict(organization_id,user_id) do update set role=excluded.role,status='active',invited_by=excluded.invited_by,updated_at=now();
@@ -388,6 +401,9 @@ begin
   return jsonb_build_object('items',items,'missing',missing,'complete',jsonb_array_length(missing)=0);
 end;
 $fn$;
+
+revoke all on function private.property_listing_checklist(uuid) from public,anon;
+grant execute on function private.property_listing_checklist(uuid) to authenticated;
 
 create or replace function public.get_property_completion_checklist(p_property_id uuid)
 returns jsonb language plpgsql stable security invoker set search_path = ''
