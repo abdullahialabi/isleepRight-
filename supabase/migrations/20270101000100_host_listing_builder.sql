@@ -229,6 +229,41 @@ grant all on public.property_members,public.property_buildings,public.room_units
  public.property_facilities,public.property_safety_declarations,public.property_media,
  public.property_nearby_places,public.property_authority_documents to service_role;
 
+-- Existing properties/room_types use column-level grants. Explicitly grant new fields to the authenticated host workspace.
+grant select,update (
+  legal_business_name,operating_status,host_terms_accepted_at,host_privacy_accepted_at,host_type,
+  suburb,directions,landmark,short_summary,languages_spoken,check_in_time,check_out_time,
+  reception_hours,quiet_hours,age_restrictions,smoking_policy,pets_policy,children_policy,
+  parking_details,emergency_contact_name,emergency_contact_phone,hide_exact_address,
+  facilities_confirmed_none,nearby_places_confirmed_none,safety_information_confirmed
+) on public.properties to authenticated;
+grant select,insert,update (
+  room_kind,room_area_m2,bathroom_type,pricing_unit,gender_policy,locker_arrangements,accessibility_notes
+) on public.room_types to authenticated;
+
+-- Guest-facing structured listing data is public only for published properties under table RLS.
+grant select on public.property_amenities,public.room_amenities,public.property_facilities,
+  public.property_safety_declarations,public.property_media,public.property_nearby_places to anon;
+
+-- Never expose private host contact, organisation, exact address, coordinates or reviewer data by direct table query.
+revoke select (address_line_1,address_line_2,latitude,longitude,postal_code,email,phone,organization_id,reviewed_at,reviewed_by,verification_note)
+on public.properties from anon;
+
+-- Controlled public projection: exact address and coordinates are returned only when the host opts to show them.
+create or replace view public.public_property_locations with (security_barrier=true) as
+select p.id as property_id,p.city,p.province,
+  case when p.hide_exact_address then null else p.suburb end as suburb,
+  case when p.hide_exact_address then null else p.address_line_1 end as address_line_1,
+  case when p.hide_exact_address then null else p.address_line_2 end as address_line_2,
+  case when p.hide_exact_address then null else p.postal_code end as postal_code,
+  case when p.hide_exact_address then null else p.latitude end as latitude,
+  case when p.hide_exact_address then null else p.longitude end as longitude,
+  p.hide_exact_address
+from public.properties p
+where p.status='active' and p.is_published;
+grant select on public.public_property_locations to anon,authenticated;
+
+
 alter table public.property_members enable row level security;
 alter table public.property_buildings enable row level security;
 alter table public.room_units enable row level security;
