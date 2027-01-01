@@ -273,9 +273,6 @@ create policy "property safety read" on public.property_safety_declarations for 
  exists(select 1 from public.properties p where p.id=property_id and p.status='active' and p.is_published)
  or private.can_manage_property(property_id) or private.has_admin_aal2());
 create policy "property safety insert" on public.property_safety_declarations for insert to authenticated with check (private.can_manage_property_settings(property_id) and private.is_verified_user() and declared_by=(select auth.uid()));
-create policy "property safety read" on public.property_safety_declarations for select to anon,authenticated using (
- exists(select 1 from public.properties p where p.id=property_id and p.status='active' and p.is_published)
- or private.can_manage_property(property_id) or private.has_admin_aal2());
 create policy "property media read" on public.property_media for select to anon,authenticated using (
  (moderation_status='approved' and exists(select 1 from public.properties p where p.id=property_id and p.status='active' and p.is_published))
  or private.can_manage_property(property_id) or private.has_admin_aal2());
