@@ -59,6 +59,6 @@ Paste the HTML below into the template editor. It deliberately uses `{{ .Token }
 4. Set the **Confirm signup** subject and body to the same values.
 5. Save both templates.
 6. Confirm SMTP is configured for the project and send a real test to an inbox you control. The default Supabase mail service is rate-limited and is not suitable for production volume.
-7. Test both paths: an existing confirmed guest (Magic Link template) and a newly registered guest (Confirm signup template). Both should receive a six-digit code and return to the guest app after verification.
+7. Test both paths: an existing confirmed guest (Magic Link template) and a newly registered guest (Confirm signup template). Both should receive a eight-digit code and return to the guest app after verification.
 
-**Important:** Do not add `{{ .ConfirmationURL }}` to either template while the application expects users to enter a six-digit code.
+**Important:** Do not add `{{ .ConfirmationURL }}` to either template while the application expects users to enter a eight-digit code.
