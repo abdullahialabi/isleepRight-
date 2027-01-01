@@ -48,6 +48,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
   const [preview, setPreview] = useState(false);
   const [roomForm, setRoomForm] = useState({ name:'', description:'', room_kind:'private', pricing_unit:'room', max_adults:2, max_children:0, room_area:'', area_unit:'sqm', room_length:'', room_width:'', dimension_unit:'m', bathroom_type:'ensuite', bathroom_count:1, accessibility_notes:'', unit_label:'Room 1', bed_type:'queen', bunk_upper:0, bunk_lower:0 });
   const [buildingForm, setBuildingForm] = useState({ name:'', floors:'' });
+  const [unitForm, setUnitForm] = useState({ room_type_id:'', unit_label:'', building_id:'', floor_label:'', unit_status:'active', notes:'' });
   const [bedForm, setBedForm] = useState({ room_unit_id:'', bed_type:'single', bunk_position:'not_bunk', label:'' });
   const [amenityForm, setAmenityForm] = useState({ amenity_id:'', availability_status:'available', notes:'' });
   const [roomAmenityForm, setRoomAmenityForm] = useState({ room_type_id:'', amenity_id:'', availability_status:'available', notes:'' });
@@ -219,12 +220,18 @@ export default function HostListingBuilder({ property: initialProperty, canManag
     finally { setBusy(false); }
   };
 
-  const addUnit = async (room) => {
-    const label = window.prompt('Physical room / dormitory unit label (for example 102 or Dorm A):');
-    if (!label?.trim()) return;
-    setBusy(true);
-    const { error:e } = await client.from('room_units').insert({property_id:property.id,room_type_id:room.id,unit_label:label.trim()});
-    setBusy(false); if(e) setError(e.message); else await load();
+  const addUnit = (room) => {
+    setUnitForm({room_type_id:room.id,unit_label:'',building_id:'',floor_label:'',unit_status:'active',notes:''});
+    setTab('rooms');
+    setMessage('Complete the physical unit details below.');
+  };
+  const saveUnit = async (event) => {
+    event.preventDefault();setBusy(true);setError('');
+    const {error:e}=await client.from('room_units').insert({
+      property_id:property.id,room_type_id:unitForm.room_type_id,unit_label:unitForm.unit_label.trim(),
+      building_id:unitForm.building_id||null,floor_label:unitForm.floor_label||null,unit_status:unitForm.unit_status,notes:unitForm.notes||null,
+    });
+    setBusy(false);if(e)setError(e.message);else{setUnitForm({room_type_id:'',unit_label:'',building_id:'',floor_label:'',unit_status:'active',notes:''});await load();}
   };
   const addBed = async (unit) => {
     setBedForm({room_unit_id:unit.id,bed_type:'single',bunk_position:'not_bunk',label:''});
@@ -438,6 +445,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
           <button className="auth-secondary" onClick={()=>addUnit(room)} disabled={!editable||busy}><Plus size={14}/> Add physical unit</button>
           {units.filter(unit=>unit.room_type_id===room.id).map(unit=><div className="host-unit-row" key={unit.id}><span><Building2 size={14}/> {unit.unit_label}</span><span>{beds.filter(bed=>bed.room_unit_id===unit.id).length} sleeping places</span><button className="auth-secondary" onClick={()=>addBed(unit)} disabled={!editable||busy}>Add bed</button>{beds.filter(bed=>bed.room_unit_id===unit.id).map(bed=><small key={bed.id}>{bed.bed_type.replaceAll('_',' ')}{bed.bunk_position!=='not_bunk'?' · '+bed.bunk_position+' bunk':''}</small>)}</div>)}
         </article>)}
+        {unitForm.room_type_id && <form className="property-mini-form" onSubmit={saveUnit}><h4>Add physical room / dormitory unit</h4>{field('UNIT LABEL',unitForm.unit_label,v=>setUnitForm(s=>({...s,unit_label:v})),{required:true,placeholder:'e.g. 102 or Dorm B'})}{select('BUILDING (OPTIONAL)',unitForm.building_id,v=>setUnitForm(s=>({...s,building_id:v})),[{value:'',label:'No building assigned'},...buildings.map(item=>({value:item.id,label:item.name}))])}<div className="partner-form-grid">{field('FLOOR / LEVEL',unitForm.floor_label,v=>setUnitForm(s=>({...s,floor_label:v})))}{select('UNIT STATUS',unitForm.unit_status,v=>setUnitForm(s=>({...s,unit_status:v})),['active','maintenance','out_of_service'])}</div>{area('UNIT NOTES',unitForm.notes,v=>setUnitForm(s=>({...s,notes:v})),2)}<button className="primary-btn" disabled={!editable||busy}>Save physical unit</button></form>}
         {bedForm.room_unit_id && <form className="property-mini-form" onSubmit={saveBed}><h4>Add sleeping place</h4>{select('BED TYPE',bedForm.bed_type,v=>setBedForm(s=>({...s,bed_type:v,bunk_position:v==='bunk'?'upper':'not_bunk'})),BED_TYPES)}{bedForm.bed_type==='bunk'&&select('BUNK POSITION',bedForm.bunk_position,v=>setBedForm(s=>({...s,bunk_position:v})),[{value:'upper',label:'Upper bunk'},{value:'lower',label:'Lower bunk'}])}{field('BED LABEL (OPTIONAL)',bedForm.label,v=>setBedForm(s=>({...s,label:v})))}<button className="primary-btn" disabled={!editable||busy}>Save bed</button></form>}
         <PropertyInventoryManager property={property} canManage={canManage} editable={editable} allowRoomCreation={false}/>
       </div>}
