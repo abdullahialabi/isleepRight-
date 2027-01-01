@@ -1,0 +1,636 @@
+-- UMO Phase 1: host property onboarding and listing builder.
+-- Extends the existing marketplace schema; does not replace identity, reservations or payments.
+
+alter table public.properties
+  add column if not exists suburb text,
+  add column if not exists other_property_type text,
+  add column if not exists legal_business_name text,
+  add column if not exists check_in_time time,
+  add column if not exists check_out_time time,
+  add column if not exists operating_status text not null default 'operating'
+    check (operating_status in ('operating','temporarily_closed','seasonal','coming_soon')),
+  add column if not exists accessibility_notes text,
+  add column if not exists guest_rules text,
+  add column if not exists cancellation_policy text,
+  add column if not exists previewed_at timestamptz,
+  add column if not exists host_accuracy_confirmed_at timestamptz,
+  add column if not exists amenities_none_confirmed boolean not null default false,
+  add column if not exists facilities_none_confirmed boolean not null default false,
+  add column if not exists safety_none_confirmed boolean not null default false,
+  add column if not exists nearby_none_confirmed boolean not null default false;
+
+alter table public.room_types
+  add column if not exists room_kind text not null default 'private'
+    check (room_kind in ('private','dormitory')),
+  add column if not exists pricing_unit text not null default 'room'
+    check (pricing_unit in ('room','bed')),
+  add column if not exists room_area numeric(10,2),
+  add column if not exists area_unit text not null default 'sqm'
+    check (area_unit in ('sqm','sqft')),
+  add column if not exists bathroom_type text
+    check (bathroom_type is null or bathroom_type in ('ensuite','private_external','shared','not_applicable')),
+  add column if not exists bathroom_count smallint
+    check (bathroom_count is null or bathroom_count between 0 and 20),
+  add column if not exists accessibility_notes text,
+  add column if not exists inventory_unit text not null default 'room'
+    check (inventory_unit in ('room','bed'));
+
+create table if not exists public.property_buildings (
+  id uuid primary key default gen_random_uuid(),
+  property_id uuid not null references public.properties(id) on delete cascade,
+  name text not null,
+  description text,
+  floors smallint check (floors is null or floors between 1 and 300),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (id, property_id)
+);
+create index if not exists property_buildings_property_idx on public.property_buildings(property_id);
+
+create table if not exists public.room_units (
+  id uuid primary key default gen_random_uuid(),
+  property_id uuid not null references public.properties(id) on delete cascade,
+  room_type_id uuid not null references public.room_types(id) on delete cascade,
+  building_id uuid references public.property_buildings(id) on delete set null,
+  unit_label text not null,
+  floor_label text,
+  unit_status text not null default 'active'
+    check (unit_status in ('active','maintenance','out_of_service')),
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (room_type_id, unit_label),
+  foreign key (room_type_id, property_id) references public.room_types(id, property_id) on delete cascade
+);
+create index if not exists room_units_property_idx on public.room_units(property_id, room_type_id);
+
+create table if not exists public.room_beds (
+  id uuid primary key default gen_random_uuid(),
+  room_unit_id uuid not null references public.room_units(id) on delete cascade,
+  bed_type text not null check (bed_type in ('single','double','queen','king','bunk','sofa_bed','twin','cot','other')),
+  bunk_position text not null default 'not_bunk'
+    check (bunk_position in ('not_bunk','upper','lower')),
+  label text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check ((bed_type = 'bunk' and bunk_position in ('upper','lower')) or
+         (bed_type <> 'bunk' and bunk_position = 'not_bunk'))
+);
+create index if not exists room_beds_unit_idx on public.room_beds(room_unit_id);
+
+create table if not exists public.amenity_catalog (
+  id uuid primary key default gen_random_uuid(),
+  code text not null unique,
+  name text not null,
+  category text not null,
+  applies_to text not null check (applies_to in ('property','room','both')),
+  is_active boolean not null default true,
+  display_order integer not null default 100
+);
+insert into public.amenity_catalog(code,name,category,applies_to,display_order) values
+ ('wifi','Wi-Fi','Connectivity','both',10),
+ ('tv','Television','Entertainment','room',20),
+ ('air_conditioning','Air conditioning','Climate','both',30),
+ ('heating','Heating','Climate','both',40),
+ ('iron','Iron','In-room equipment','room',50),
+ ('ironing_board','Ironing board','In-room equipment','room',60),
+ ('hair_dryer','Hair dryer','In-room equipment','room',70),
+ ('desk','Work desk','In-room equipment','room',80),
+ ('wardrobe','Wardrobe','In-room equipment','room',90),
+ ('kettle','Kettle','In-room equipment','room',100),
+ ('microwave','Microwave','Kitchen','both',110),
+ ('refrigerator','Refrigerator','Kitchen','both',120),
+ ('kitchen','Kitchen access','Kitchen','both',130),
+ ('private_bathroom','Private bathroom','Bathroom','room',140),
+ ('shared_bathroom','Shared bathroom','Bathroom','room',150),
+ ('shower','Shower','Bathroom','room',160),
+ ('bathtub','Bathtub','Bathroom','room',170),
+ ('toiletries','Toiletries','Bathroom','room',180),
+ ('linen','Bed linen','Bedroom','room',190),
+ ('towels','Towels','Bedroom','room',200),
+ ('parking','Parking','Transport','property',210),
+ ('pool','Swimming pool','Outdoor','property',220),
+ ('garden','Garden','Outdoor','property',230),
+ ('fireplace','Fireplace','Outdoor','property',240),
+ ('restaurant','Restaurant','Food','property',250),
+ ('laundry','Laundry','Services','property',260),
+ ('wheelchair_access','Wheelchair access','Accessibility','both',270)
+on conflict (code) do update set name=excluded.name, category=excluded.category,
+  applies_to=excluded.applies_to, display_order=excluded.display_order, is_active=true;
+
+create table if not exists public.property_amenities (
+  id uuid primary key default gen_random_uuid(),
+  property_id uuid not null references public.properties(id) on delete cascade,
+  amenity_id uuid not null references public.amenity_catalog(id) on delete restrict,
+  availability_status text not null
+    check (availability_status in ('available','unavailable','on_request','not_confirmed')),
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(property_id, amenity_id)
+);
+create table if not exists public.room_amenities (
+  id uuid primary key default gen_random_uuid(),
+  room_type_id uuid not null references public.room_types(id) on delete cascade,
+  amenity_id uuid not null references public.amenity_catalog(id) on delete restrict,
+  availability_status text not null
+    check (availability_status in ('available','unavailable','on_request','not_confirmed')),
+  notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(room_type_id, amenity_id)
+);
+
+create table if not exists public.property_facilities (
+  id uuid primary key default gen_random_uuid(),
+  property_id uuid not null references public.properties(id) on delete cascade,
+  facility_type text not null,
+  name text not null,
+  description text,
+  rules text,
+  availability_status text not null default 'available'
+    check (availability_status in ('available','unavailable','on_request','not_confirmed')),
+  opening_hours text,
+  location_notes text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists property_facilities_property_idx on public.property_facilities(property_id);
+
+create table if not exists public.property_safety_declarations (
+  id uuid primary key default gen_random_uuid(),
+  property_id uuid not null references public.properties(id) on delete cascade,
+  room_type_id uuid references public.room_types(id) on delete cascade,
+  equipment_type text not null,
+  availability_status text not null
+    check (availability_status in ('available','unavailable','not_applicable','not_confirmed')),
+  quantity integer check (quantity is null or quantity >= 0),
+  location_notes text,
+  notes text,
+  location_area text not null default 'common_area'
+    check (location_area in ('common_area','corridor','kitchen','reception','exterior','bedroom','bathroom','other')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (equipment_type <> 'cctv' or location_area not in ('bedroom','bathroom'))
+);
+create index if not exists property_safety_property_idx on public.property_safety_declarations(property_id);
+
+create table if not exists public.property_media (
+  id uuid primary key default gen_random_uuid(),
+  property_id uuid not null references public.properties(id) on delete cascade,
+  room_type_id uuid references public.room_types(id) on delete cascade,
+  media_category text not null
+    check (media_category in ('exterior','interior','room','bathroom','facility','safety','surroundings')),
+  storage_path text not null unique,
+  caption text,
+  alt_text text not null,
+  sort_order integer not null default 0,
+  is_cover boolean not null default false,
+  moderation_status text not null default 'pending'
+    check (moderation_status in ('pending','approved','rejected')),
+  moderation_note text,
+  uploaded_by uuid not null references auth.users(id) on delete restrict,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check ((media_category in ('room','bathroom') and room_type_id is not null) or
+         (media_category not in ('room','bathroom') and room_type_id is null))
+);
+create index if not exists property_media_property_idx on public.property_media(property_id, sort_order);
+create unique index if not exists property_media_one_cover_idx on public.property_media(property_id) where is_cover;
+
+create table if not exists public.host_verification_documents (
+  id uuid primary key default gen_random_uuid(),
+  property_id uuid not null references public.properties(id) on delete cascade,
+  document_type text not null
+    check (document_type in ('identity_document','ownership_proof','management_authority','business_registration')),
+  storage_path text not null unique,
+  original_filename text not null,
+  review_status text not null default 'pending'
+    check (review_status in ('pending','approved','rejected')),
+  reviewer_note text,
+  uploaded_by uuid not null references auth.users(id) on delete restrict,
+  reviewed_by uuid references auth.users(id) on delete set null,
+  reviewed_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists host_verification_documents_property_idx
+  on public.host_verification_documents(property_id, document_type, review_status);
+
+create table if not exists public.nearby_places (
+  id uuid primary key default gen_random_uuid(),
+  property_id uuid not null references public.properties(id) on delete cascade,
+  name text not null,
+  category text not null,
+  distance_value numeric(8,2),
+  distance_unit text check (distance_unit is null or distance_unit in ('m','km')),
+  distance_source text not null default 'host_supplied'
+    check (distance_source in ('host_supplied','platform_calculated')),
+  travel_time_minutes integer check (travel_time_minutes is null or travel_time_minutes >= 0),
+  travel_mode text check (travel_mode is null or travel_mode in ('walking','driving','public_transport')),
+  address text,
+  latitude numeric(9,6),
+  longitude numeric(9,6),
+  description text,
+  accessibility_notes text,
+  is_verified boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (latitude is null or latitude between -90 and 90),
+  check (longitude is null or longitude between -180 and 180)
+);
+create index if not exists nearby_places_property_idx on public.nearby_places(property_id);
+
+create table if not exists public.property_verification_events (
+  id bigint generated always as identity primary key,
+  property_id uuid not null references public.properties(id) on delete cascade,
+  actor_user_id uuid references auth.users(id) on delete set null,
+  event_type text not null
+    check (event_type in ('submitted','approved','rejected','document_reviewed','media_reviewed')),
+  reason text,
+  metadata jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists property_verification_events_property_idx
+  on public.property_verification_events(property_id, created_at desc);
+
+-- A host can only confirm a preview after the listing has been saved.
+create or replace function public.confirm_property_listing_preview(p_property_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+begin
+  if (select auth.uid()) is null
+     or not private.is_verified_user()
+     or not private.can_manage_property_settings(p_property_id) then
+    raise exception 'Verified property owner or manager access required';
+  end if;
+  update public.properties
+  set previewed_at = now(), host_accuracy_confirmed_at = now()
+  where id = p_property_id and status in ('draft','rejected');
+  if not found then raise exception 'Property draft not found or not editable'; end if;
+  return true;
+end;
+$fn$;
+
+create or replace function public.submit_property_for_review(p_property_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+declare
+  p public.properties%rowtype;
+  v_room_count integer;
+  v_missing_room_count integer;
+begin
+  if (select auth.uid()) is null then raise exception 'Authentication required'; end if;
+  if not private.is_verified_user() then raise exception 'A verified email address is required'; end if;
+  if not private.can_manage_property_settings(p_property_id) then raise exception 'Property owner or manager access required'; end if;
+
+  select * into p from public.properties where id = p_property_id for update;
+  if not found then raise exception 'Property not found'; end if;
+  if p.status not in ('draft','rejected') then raise exception 'Property is not eligible for submission'; end if;
+
+  if p.name is null or length(trim(p.name))=0 or p.property_type is null or p.city is null
+     or p.province is null or p.suburb is null or p.address_line_1 is null
+     or p.latitude is null or p.longitude is null or p.check_in_time is null
+     or p.check_out_time is null or p.guest_rules is null or p.cancellation_policy is null then
+    raise exception 'Complete property identity, full address, map coordinates, check-in/out and guest policies';
+  end if;
+
+  if not exists (
+    select 1 from public.host_verification_documents d
+    where d.property_id=p_property_id and d.document_type='identity_document'
+  ) or not exists (
+    select 1 from public.host_verification_documents d
+    where d.property_id=p_property_id
+      and d.document_type in ('ownership_proof','management_authority','business_registration')
+  ) then
+    raise exception 'Upload host identity and proof of ownership or management authority';
+  end if;
+
+  select count(*) into v_room_count from public.room_types rt where rt.property_id=p_property_id and rt.is_active;
+  if v_room_count=0 then raise exception 'Add at least one active room type'; end if;
+
+  select count(*) into v_missing_room_count
+  from public.room_types rt
+  where rt.property_id=p_property_id and rt.is_active and (
+    rt.room_area is null or rt.room_area<=0 or rt.bathroom_type is null
+    or not exists (select 1 from public.room_units ru where ru.room_type_id=rt.id)
+    or not exists (
+      select 1 from public.room_units ru join public.room_beds b on b.room_unit_id=ru.id
+      where ru.room_type_id=rt.id
+    )
+  );
+  if v_missing_room_count>0 then
+    raise exception 'Every active room type needs dimensions, bathroom details, a physical room unit and at least one bed';
+  end if;
+
+  if not p.amenities_none_confirmed and not exists (
+    select 1 from public.property_amenities where property_id=p_property_id
+      and availability_status <> 'not_confirmed'
+  ) then raise exception 'Add property amenities or confirm that there are none'; end if;
+
+  if not p.safety_none_confirmed and not exists (
+    select 1 from public.property_safety_declarations where property_id=p_property_id
+      and availability_status <> 'not_confirmed'
+  ) then raise exception 'Complete safety declarations or confirm that none apply'; end if;
+
+  if not p.facilities_none_confirmed and not exists (
+    select 1 from public.property_facilities where property_id=p_property_id
+      and availability_status <> 'not_confirmed'
+  ) then raise exception 'Add property facilities or confirm that there are none'; end if;
+
+  if not p.nearby_none_confirmed and not exists (
+    select 1 from public.nearby_places where property_id=p_property_id
+  ) then raise exception 'Add nearby places or confirm that none are listed'; end if;
+
+  if not exists (
+    select 1 from public.property_media m where m.property_id=p_property_id
+      and m.room_type_id is null and m.is_cover
+  ) then raise exception 'Upload and select a property cover photo'; end if;
+
+  if exists (
+    select 1 from public.room_types rt where rt.property_id=p_property_id and rt.is_active
+      and not exists (select 1 from public.property_media m where m.property_id=p_property_id and m.room_type_id=rt.id)
+  ) then raise exception 'Upload at least one photo for every active room type'; end if;
+
+  if p.previewed_at is null or p.host_accuracy_confirmed_at is null then
+    raise exception 'Preview the guest listing and confirm that the information is accurate';
+  end if;
+
+  if not exists (
+    select 1 from public.room_types rt
+    join public.rate_plans rp on rp.room_type_id=rt.id and rp.property_id=rt.property_id
+    join public.nightly_rates nr on nr.rate_plan_id=rp.id
+    join public.inventory_days inv on inv.room_type_id=rt.id and inv.stay_date=nr.stay_date
+    where rt.property_id=p_property_id and rt.is_active and rp.is_active
+      and nr.stay_date>=current_date and inv.quantity_total>inv.quantity_reserved
+  ) then raise exception 'Add an active rate plan, nightly rate and available inventory before submission'; end if;
+
+  update public.properties set status='pending_review', is_published=false,
+    reviewed_at=null, reviewed_by=null, verification_note=null where id=p_property_id;
+
+  insert into public.property_verification_events(property_id,actor_user_id,event_type,metadata)
+  values (p_property_id,(select auth.uid()),'submitted',
+    jsonb_build_object('organization_id',p.organization_id));
+
+  insert into public.audit_events(actor_user_id,action,target_type,target_id,metadata)
+  values ((select auth.uid()),'property_submitted_for_review','property',p_property_id::text,
+    jsonb_build_object('organization_id',p.organization_id));
+
+  return true;
+end;
+$fn$;
+
+create or replace function public.review_property_listing(
+  p_property_id uuid, p_decision text, p_decision_note text default null
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $fn$
+declare
+  p public.properties%rowtype;
+  v_doc_count integer;
+  v_media_count integer;
+begin
+  if (select auth.uid()) is null or not private.has_admin_aal2() then
+    raise exception 'Administrator MFA (AAL2) is required';
+  end if;
+  if p_decision not in ('approved','rejected') then raise exception 'Decision must be approved or rejected'; end if;
+
+  select * into p from public.properties where id=p_property_id for update;
+  if not found or p.status<>'pending_review' then raise exception 'Property is not awaiting review'; end if;
+  if private.is_org_member(p.organization_id) then
+    raise exception 'A reviewer cannot approve or reject a property belonging to their own organisation';
+  end if;
+
+  if p_decision='approved' then
+    select count(*) into v_doc_count from public.host_verification_documents
+    where property_id=p_property_id and review_status='pending';
+    select count(*) into v_media_count from public.property_media
+    where property_id=p_property_id and moderation_status='pending';
+    if v_doc_count=0 and not exists (
+      select 1 from public.host_verification_documents where property_id=p_property_id and review_status='approved'
+    ) then raise exception 'Review host identity and authority documents before approval'; end if;
+    if v_media_count=0 and not exists (
+      select 1 from public.property_media where property_id=p_property_id and moderation_status='approved'
+    ) then raise exception 'Review listing photos before approval'; end if;
+
+    update public.host_verification_documents set review_status='approved',reviewed_by=(select auth.uid()),
+      reviewed_at=now(),reviewer_note=left(nullif(trim(coalesce(p_decision_note,'')),''),2000)
+    where property_id=p_property_id and review_status='pending';
+    update public.property_media set moderation_status='approved',moderation_note=left(nullif(trim(coalesce(p_decision_note,'')),''),2000)
+    where property_id=p_property_id and moderation_status='pending';
+    update public.properties set status='active',is_published=true,reviewed_at=now(),
+      reviewed_by=(select auth.uid()),verification_note=left(nullif(trim(coalesce(p_decision_note,'')),''),2000)
+    where id=p_property_id;
+  else
+    update public.host_verification_documents set review_status='rejected',reviewed_by=(select auth.uid()),
+      reviewed_at=now(),reviewer_note=left(nullif(trim(coalesce(p_decision_note,'')),''),2000)
+    where property_id=p_property_id and review_status='pending';
+    update public.property_media set moderation_status='rejected',moderation_note=left(nullif(trim(coalesce(p_decision_note,'')),''),2000)
+    where property_id=p_property_id and moderation_status='pending';
+    update public.properties set status='rejected',is_published=false,reviewed_at=now(),
+      reviewed_by=(select auth.uid()),verification_note=left(nullif(trim(coalesce(p_decision_note,'')),''),2000)
+    where id=p_property_id;
+  end if;
+
+  insert into public.property_verification_events(property_id,actor_user_id,event_type,reason)
+  values (p_property_id,(select auth.uid()),case when p_decision='approved' then 'approved' else 'rejected' end,
+    left(nullif(trim(coalesce(p_decision_note,'')),''),2000));
+  insert into public.audit_events(actor_user_id,action,target_type,target_id,metadata)
+  values ((select auth.uid()),case when p_decision='approved' then 'property_listing_approved' else 'property_listing_rejected' end,
+    'property',p_property_id::text,jsonb_build_object('decision_note',left(coalesce(p_decision_note,''),2000)));
+  return true;
+end;
+$fn$;
+
+-- Keep all new tables tenant-scoped. Staff may read; only owners/managers edit listing content.
+alter table public.property_buildings enable row level security;
+alter table public.room_units enable row level security;
+alter table public.room_beds enable row level security;
+alter table public.amenity_catalog enable row level security;
+alter table public.property_amenities enable row level security;
+alter table public.room_amenities enable row level security;
+alter table public.property_facilities enable row level security;
+alter table public.property_safety_declarations enable row level security;
+alter table public.property_media enable row level security;
+alter table public.host_verification_documents enable row level security;
+alter table public.nearby_places enable row level security;
+alter table public.property_verification_events enable row level security;
+
+create policy amenity_catalog_read on public.amenity_catalog for select to anon,authenticated using (is_active=true);
+create policy property_buildings_read on public.property_buildings for select to authenticated
+  using (private.can_manage_property(property_id) or private.has_admin_aal2());
+create policy property_buildings_manage on public.property_buildings for all to authenticated
+  using (private.is_verified_user() and private.can_manage_property_settings(property_id)
+    and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')))
+  with check (private.is_verified_user() and private.can_manage_property_settings(property_id)
+    and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')));
+
+create policy room_units_read on public.room_units for select to authenticated
+  using (private.can_manage_property(property_id) or private.has_admin_aal2());
+create policy room_units_manage on public.room_units for all to authenticated
+  using (private.is_verified_user() and private.can_manage_property_settings(property_id)
+    and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')))
+  with check (private.is_verified_user() and private.can_manage_property_settings(property_id)
+    and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')));
+
+create policy room_beds_read on public.room_beds for select to authenticated
+  using (exists(select 1 from public.room_units ru where ru.id=room_unit_id
+    and (private.can_manage_property(ru.property_id) or private.has_admin_aal2())));
+create policy room_beds_manage on public.room_beds for all to authenticated
+  using (exists(select 1 from public.room_units ru where ru.id=room_unit_id
+    and private.is_verified_user() and private.can_manage_property_settings(ru.property_id)
+    and exists(select 1 from public.properties p where p.id=ru.property_id and p.status in ('draft','rejected'))))
+  with check (exists(select 1 from public.room_units ru where ru.id=room_unit_id
+    and private.is_verified_user() and private.can_manage_property_settings(ru.property_id)
+    and exists(select 1 from public.properties p where p.id=ru.property_id and p.status in ('draft','rejected'))));
+
+create policy property_amenities_read on public.property_amenities for select to authenticated
+  using (private.can_manage_property(property_id) or private.has_admin_aal2());
+create policy property_amenities_manage on public.property_amenities for all to authenticated
+  using (private.is_verified_user() and private.can_manage_property_settings(property_id)
+    and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')))
+  with check (private.is_verified_user() and private.can_manage_property_settings(property_id)
+    and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')));
+
+create policy room_amenities_read on public.room_amenities for select to authenticated
+  using (exists(select 1 from public.room_types rt where rt.id=room_type_id
+    and (private.can_manage_property(rt.property_id) or private.has_admin_aal2())));
+create policy room_amenities_manage on public.room_amenities for all to authenticated
+  using (exists(select 1 from public.room_types rt where rt.id=room_type_id
+    and private.is_verified_user() and private.can_manage_property_settings(rt.property_id)
+    and exists(select 1 from public.properties p where p.id=rt.property_id and p.status in ('draft','rejected'))))
+  with check (exists(select 1 from public.room_types rt where rt.id=room_type_id
+    and private.is_verified_user() and private.can_manage_property_settings(rt.property_id)
+    and exists(select 1 from public.properties p where p.id=rt.property_id and p.status in ('draft','rejected'))));
+
+create policy property_facilities_read on public.property_facilities for select to authenticated
+  using (private.can_manage_property(property_id) or private.has_admin_aal2());
+create policy property_facilities_manage on public.property_facilities for all to authenticated
+  using (private.is_verified_user() and private.can_manage_property_settings(property_id)
+    and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')))
+  with check (private.is_verified_user() and private.can_manage_property_settings(property_id)
+    and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')));
+
+create policy property_safety_read on public.property_safety_declarations for select to authenticated
+  using (private.can_manage_property(property_id) or private.has_admin_aal2());
+create policy property_safety_manage on public.property_safety_declarations for all to authenticated
+  using (private.is_verified_user() and private.can_manage_property_settings(property_id)
+    and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')))
+  with check (private.is_verified_user() and private.can_manage_property_settings(property_id)
+    and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')));
+
+create policy property_media_read on public.property_media for select to authenticated
+  using (private.can_manage_property(property_id) or private.has_admin_aal2());
+create policy property_media_manage on public.property_media for all to authenticated
+  using (private.is_verified_user() and private.can_manage_property_settings(property_id)
+    and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')))
+  with check (private.is_verified_user() and private.can_manage_property_settings(property_id)
+    and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')));
+
+create policy host_documents_read on public.host_verification_documents for select to authenticated
+  using (private.can_manage_property_settings(property_id) or private.has_admin_aal2());
+create policy host_documents_insert on public.host_verification_documents for insert to authenticated
+  with check (uploaded_by=(select auth.uid()) and private.is_verified_user()
+    and private.can_manage_property_settings(property_id)
+    and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')));
+create policy nearby_places_read on public.nearby_places for select to authenticated
+  using (private.can_manage_property(property_id) or private.has_admin_aal2());
+create policy nearby_places_manage on public.nearby_places for all to authenticated
+  using (private.is_verified_user() and private.can_manage_property_settings(property_id)
+    and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')))
+  with check (private.is_verified_user() and private.can_manage_property_settings(property_id)
+    and exists(select 1 from public.properties p where p.id=property_id and p.status in ('draft','rejected')));
+
+create policy property_verification_events_read on public.property_verification_events for select to authenticated
+  using (private.has_admin_aal2() or private.can_manage_property(property_id));
+
+revoke all on all tables in schema public from anon,authenticated;
+grant select on public.amenity_catalog to anon,authenticated;
+grant select on public.property_buildings,public.room_units,public.room_beds,
+  public.property_amenities,public.room_amenities,public.property_facilities,
+  public.property_safety_declarations,public.property_media,public.nearby_places,
+  public.property_verification_events to authenticated;
+grant insert,update,delete on public.property_buildings,public.room_units,public.room_beds,
+  public.property_amenities,public.room_amenities,public.property_facilities,
+  public.property_safety_declarations,public.property_media,public.nearby_places to authenticated;
+grant select,insert on public.host_verification_documents to authenticated;
+grant usage,select on sequence public.property_verification_events_id_seq to authenticated;
+grant select,insert,update on public.properties to authenticated;
+grant select,insert,update on public.room_types to authenticated;
+
+revoke all on function public.confirm_property_listing_preview(uuid) from public,anon,authenticated;
+grant execute on function public.confirm_property_listing_preview(uuid) to authenticated;
+revoke all on function public.submit_property_for_review(uuid) from public,anon,authenticated;
+grant execute on function public.submit_property_for_review(uuid) to authenticated;
+revoke all on function public.review_property_listing(uuid,text,text) from public,anon,authenticated;
+grant execute on function public.review_property_listing(uuid,text,text) to authenticated;
+
+-- Private storage: both media and evidence are served through short-lived signed URLs.
+insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
+values
+ ('property-media','property-media',false,10485760,array['image/jpeg','image/png','image/webp']),
+ ('host-verification','host-verification',false,10485760,array['image/jpeg','image/png','application/pdf'])
+on conflict (id) do update set public=false,file_size_limit=excluded.file_size_limit,
+  allowed_mime_types=excluded.allowed_mime_types;
+
+create or replace function private.can_access_property_storage_object(object_name text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $fn$
+declare
+  property_folder text;
+  property_uuid uuid;
+begin
+  property_folder := split_part(object_name,'/',1);
+  if property_folder !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    return false;
+  end if;
+  property_uuid := property_folder::uuid;
+  return private.can_manage_property(property_uuid) or private.has_admin_aal2();
+end;
+$fn$;
+revoke all on function private.can_access_property_storage_object(text) from public,anon,authenticated;
+grant execute on function private.can_access_property_storage_object(text) to authenticated;
+
+create policy property_media_objects_select on storage.objects for select to authenticated
+  using (bucket_id='property-media' and private.can_access_property_storage_object(name));
+create policy property_media_objects_insert on storage.objects for insert to authenticated
+  with check (bucket_id='property-media' and private.can_access_property_storage_object(name)
+    and private.is_verified_user());
+create policy property_media_objects_update on storage.objects for update to authenticated
+  using (bucket_id='property-media' and private.can_access_property_storage_object(name)
+    and private.is_verified_user())
+  with check (bucket_id='property-media' and private.can_access_property_storage_object(name)
+    and private.is_verified_user());
+create policy property_media_objects_delete on storage.objects for delete to authenticated
+  using (bucket_id='property-media' and private.can_access_property_storage_object(name)
+    and private.is_verified_user());
+
+create policy host_verification_objects_select on storage.objects for select to authenticated
+  using (bucket_id='host-verification' and private.can_access_property_storage_object(name));
+create policy host_verification_objects_insert on storage.objects for insert to authenticated
+  with check (bucket_id='host-verification' and private.can_access_property_storage_object(name)
+    and private.is_verified_user());
+create policy host_verification_objects_update on storage.objects for update to authenticated
+  using (bucket_id='host-verification' and private.can_access_property_storage_object(name)
+    and private.is_verified_user())
+  with check (bucket_id='host-verification' and private.can_access_property_storage_object(name)
+    and private.is_verified_user());
+create policy host_verification_objects_delete on storage.objects for delete to authenticated
+  using (bucket_id='host-verification' and private.can_access_property_storage_object(name)
+    and private.is_verified_user());
+
+grant all privileges on all tables in schema public to service_role;
+grant all privileges on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
