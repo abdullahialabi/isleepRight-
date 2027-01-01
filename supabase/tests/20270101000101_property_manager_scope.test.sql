@@ -1,7 +1,7 @@
 begin;
 
 create extension if not exists pgtap with schema extensions;
-select plan(6);
+select plan(9);
 
 insert into auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values
@@ -24,6 +24,11 @@ set local role authenticated;
 select ok(
  public.assign_property_manager('40000000-0000-4000-8000-000000000020','manager-scope@example.test','manager') is not null,
  'owner can assign a manager to one property'
+);
+select ok(
+ public.assign_property_manager('40000000-0000-4000-8000-000000000020','inventory-scope@example.test','manager',
+   '{"listing_manage":false,"inventory_manage":true,"reservations_manage":true,"guest_contact":true}'::jsonb) is not null,
+ 'owner can assign inventory-only manager permissions'
 );
 
 reset role;
@@ -48,6 +53,13 @@ select is(
 
 select is((select count(*)::integer from public.get_partner_properties()),1,'partner property details RPC returns only assigned properties');
 select is((select count(*)::integer from public.get_partner_properties() where id='40000000-0000-4000-8000-000000000021'),0,'partner property details RPC cannot expose an unassigned property');
+
+reset role;
+select set_config('request.jwt.claim.sub','40000000-0000-4000-8000-000000000003',true);
+select set_config('request.jwt.claims','{"sub":"40000000-0000-4000-8000-000000000003","role":"authenticated","aal":"aal1"}',true);
+set local role authenticated;
+select ok(private.can_manage_property_inventory('40000000-0000-4000-8000-000000000020'),'inventory-only manager can manage sellable inventory');
+select ok(not private.can_manage_property_settings('40000000-0000-4000-8000-000000000020'),'inventory-only manager cannot edit listing structure');
 
 select * from finish();
 rollback;
