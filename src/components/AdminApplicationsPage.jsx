@@ -33,11 +33,7 @@ export default function AdminApplicationsPage({ session, onBack, onAccount }) {
         .select('id,user_id,business_name,registration_number,contact_phone,website,message,status,submitted_at')
         .in('status', ['submitted', 'under_review'])
         .order('submitted_at', { ascending: true }),
-      client
-        .from('properties')
-        .select('id,organization_id,name,property_type,description,city,province,status,created_at')
-        .eq('status', 'pending_review')
-        .order('created_at', { ascending: true }),
+      client.rpc('get_admin_property_review_queue'),
     ]);
     if (queryError || propertyError) setError(queryError?.message || propertyError?.message || 'Review queue could not be loaded.');
     else {
