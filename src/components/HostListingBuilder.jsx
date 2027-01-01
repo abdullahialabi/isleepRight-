@@ -579,6 +579,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
         <h2>{property.name}</h2>
         {property.short_summary&&<p><strong>{property.short_summary}</strong></p>}
         <p>{[property.suburb,property.city,property.province,property.country_code].filter(Boolean).join(', ')}</p>
+        {!property.hide_exact_address_until_booking&&<p>{[property.address_line_1,property.address_line_2,property.postal_code].filter(Boolean).join(', ')}</p>}
         {!property.hide_exact_address_until_booking&&property.latitude!=null&&property.longitude!=null&&<p><a href={'https://www.google.com/maps/search/?api=1&query='+property.latitude+','+property.longitude} target="_blank" rel="noreferrer">View property map pin</a></p>}
         {property.hide_exact_address_until_booking&&<p className="muted">The exact street address and map pin are shared after booking.</p>}
         {property.landmark&&<p>Directions / landmark: {property.landmark}</p>}
