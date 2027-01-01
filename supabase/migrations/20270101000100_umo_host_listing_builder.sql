@@ -431,7 +431,7 @@ end;
 $fn$;
 
 revoke all on function public.create_room_type_with_inventory(uuid,text,text,text,text,smallint,smallint,numeric,text,numeric,numeric,text,text,smallint,text,text,text,text,text,text,numeric,numeric,boolean,integer,integer,integer) from public,anon,authenticated;
-grant execute on function public.create_room_type_with_inventory(uuid,text,text,text,text,smallint,smallint,numeric,text,numeric,numeric,text,text,smallint,text,text,text,text,numeric,numeric,boolean,integer,integer,integer) to authenticated;
+grant execute on function public.create_room_type_with_inventory(uuid,text,text,text,text,smallint,smallint,numeric,text,numeric,numeric,text,text,smallint,text,text,text,text,text,text,numeric,numeric,boolean,integer,integer,integer) to authenticated;
 
 -- A host can only confirm a preview after the listing has been saved.
 create or replace function public.upsert_property_calendar(
