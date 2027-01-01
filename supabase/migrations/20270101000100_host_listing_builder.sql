@@ -230,16 +230,28 @@ grant all on public.property_members,public.property_buildings,public.room_units
  public.property_nearby_places,public.property_authority_documents to service_role;
 
 -- Existing properties/room_types use column-level grants. Explicitly grant new fields to the authenticated host workspace.
-grant select,update (
+grant select (
   legal_business_name,operating_status,host_terms_accepted_at,host_privacy_accepted_at,host_type,
   suburb,directions,landmark,short_summary,languages_spoken,check_in_time,check_out_time,
   reception_hours,quiet_hours,age_restrictions,smoking_policy,pets_policy,children_policy,
   parking_details,emergency_contact_name,emergency_contact_phone,hide_exact_address,
   facilities_confirmed_none,nearby_places_confirmed_none,safety_information_confirmed
 ) on public.properties to authenticated;
-grant select,insert,update (
-  room_kind,room_area_m2,bathroom_type,pricing_unit,gender_policy,locker_arrangements,accessibility_notes
-) on public.room_types to authenticated;
+grant update (
+  legal_business_name,operating_status,host_terms_accepted_at,host_privacy_accepted_at,host_type,
+  suburb,directions,landmark,short_summary,languages_spoken,check_in_time,check_out_time,
+  reception_hours,quiet_hours,age_restrictions,smoking_policy,pets_policy,children_policy,
+  parking_details,emergency_contact_name,emergency_contact_phone,hide_exact_address,
+  facilities_confirmed_none,nearby_places_confirmed_none,safety_information_confirmed
+) on public.properties to authenticated;
+grant select (short_summary,check_in_time,check_out_time,reception_hours,quiet_hours,age_restrictions,smoking_policy,pets_policy,children_policy,parking_details)
+on public.properties to anon;
+grant select (room_kind,room_area_m2,bathroom_type,pricing_unit,gender_policy,locker_arrangements,accessibility_notes)
+on public.room_types to authenticated;
+grant insert (room_kind,room_area_m2,bathroom_type,pricing_unit,gender_policy,locker_arrangements,accessibility_notes)
+on public.room_types to authenticated;
+grant update (room_kind,room_area_m2,bathroom_type,pricing_unit,gender_policy,locker_arrangements,accessibility_notes)
+on public.room_types to authenticated;
 
 -- Guest-facing structured listing data is public only for published properties under table RLS.
 grant select on public.property_amenities,public.room_amenities,public.property_facilities,
