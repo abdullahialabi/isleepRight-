@@ -324,6 +324,9 @@ begin
   if (p_room_kind='private' and p_pricing_unit<>'room') or (p_room_kind='dormitory' and p_pricing_unit<>'bed') then
     raise exception 'Private rooms are priced per room and dormitories are priced per bed';
   end if;
+  if p_room_kind='dormitory' and (p_max_adults<>1 or p_max_children<>0) then
+    raise exception 'Each dormitory bed accommodates one adult and no children';
+  end if;
   if p_bed_type='bunk' and coalesce(p_bunk_upper,0)+coalesce(p_bunk_lower,0)<1 then
     raise exception 'At least one upper or lower bunk sleeping place is required';
   end if;
@@ -364,6 +367,72 @@ revoke all on function public.create_room_type_with_inventory(uuid,text,text,tex
 grant execute on function public.create_room_type_with_inventory(uuid,text,text,text,text,smallint,smallint,numeric,text,numeric,numeric,text,text,smallint,text,text,text,integer,integer) to authenticated;
 
 -- A host can only confirm a preview after the listing has been saved.
+create or replace function public.upsert_property_calendar(
+  p_rate_plan_id uuid,p_start_date date,p_end_date date,p_quantity_total integer,p_nightly_amount numeric
+)
+returns integer
+language plpgsql
+set search_path = ''
+as $fn$
+declare
+  v_property_id uuid;
+  v_room_type_id uuid;
+  v_days integer;
+  v_capacity integer;
+  v_pricing_unit text;
+begin
+  if (select auth.uid()) is null then raise exception 'Authentication required'; end if;
+  if not private.is_verified_user() then raise exception 'Verified email is required'; end if;
+  if p_start_date is null or p_end_date is null or p_start_date<current_date
+     or p_end_date<p_start_date or p_end_date-p_start_date+1>180 then
+    raise exception 'Invalid availability date range';
+  end if;
+  if p_quantity_total is null or p_quantity_total<0 or p_quantity_total>1000
+     or p_nightly_amount is null or p_nightly_amount<=0 or p_nightly_amount>9999999999.99 then
+    raise exception 'Invalid inventory quantity or nightly rate';
+  end if;
+
+  select rp.property_id,rp.room_type_id,rt.pricing_unit
+    into v_property_id,v_room_type_id,v_pricing_unit
+  from public.rate_plans rp
+  join public.properties p on p.id=rp.property_id
+  join public.room_types rt on rt.id=rp.room_type_id and rt.property_id=rp.property_id
+  where rp.id=p_rate_plan_id and rp.is_active and rt.is_active
+    and p.status in ('draft','rejected','active');
+  if not found then raise exception 'Rate plan is not available for editing'; end if;
+  if not private.can_manage_property_settings(v_property_id) then
+    raise exception 'Property manager access is required';
+  end if;
+
+  if v_pricing_unit='bed' then
+    select count(*) into v_capacity
+    from public.room_units ru join public.room_beds b on b.room_unit_id=ru.id
+    where ru.room_type_id=v_room_type_id and ru.unit_status='active';
+  else
+    select count(*) into v_capacity from public.room_units ru
+    where ru.room_type_id=v_room_type_id and ru.unit_status='active';
+  end if;
+  if v_capacity<1 then raise exception 'Add active physical rooms or beds before setting inventory'; end if;
+  if p_quantity_total>v_capacity then
+    raise exception 'Availability exceeds physical inventory: this room type has % sellable % units',v_capacity,v_pricing_unit;
+  end if;
+
+  v_days:=p_end_date-p_start_date+1;
+  insert into public.inventory_days(room_type_id,stay_date,quantity_total,closed_to_arrival,closed_to_departure,min_nights)
+  select v_room_type_id,d::date,p_quantity_total,false,false,1
+  from pg_catalog.generate_series(p_start_date::timestamp,p_end_date::timestamp,interval '1 day') as dates(d)
+  on conflict(room_type_id,stay_date) do update set
+    quantity_total=excluded.quantity_total,closed_to_arrival=false,closed_to_departure=false,min_nights=1,max_nights=null;
+
+  insert into public.nightly_rates(rate_plan_id,stay_date,amount)
+  select p_rate_plan_id,d::date,p_nightly_amount
+  from pg_catalog.generate_series(p_start_date::timestamp,p_end_date::timestamp,interval '1 day') as dates(d)
+  on conflict(rate_plan_id,stay_date) do update set amount=excluded.amount;
+
+  return v_days;
+end;
+$fn$;
+
 create or replace function public.confirm_property_listing_preview(p_property_id uuid)
 returns boolean
 language plpgsql
