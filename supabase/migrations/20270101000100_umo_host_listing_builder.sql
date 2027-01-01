@@ -300,6 +300,8 @@ create table if not exists public.property_safety_declarations (
   quantity integer check (quantity is null or quantity >= 0),
   location_notes text,
   notes text,
+  equipment_details text,
+  cctv_coverage_areas text[] not null default '{}',
   inspection_date date,
   last_confirmed_at timestamptz not null default now(),
   location_area text not null default 'common_area'
