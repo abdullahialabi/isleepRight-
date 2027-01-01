@@ -7,7 +7,7 @@ const initialProfile = {
   short_summary: '', check_in_time: '', check_out_time: '', reception_hours: '', quiet_hours: '',
   age_restrictions: '', smoking_policy: 'not_confirmed', pets_policy: 'not_confirmed',
   children_policy: 'not_confirmed', parking_details: '', emergency_contact_name: '',
-  emergency_contact_phone: '', hide_exact_address: false, facilities_confirmed_none: false,
+  emergency_contact_phone: '', hide_exact_address: true, facilities_confirmed_none: false,
   nearby_places_confirmed_none: false, safety_information_confirmed: false,
 };
 const safetyTypes = [
