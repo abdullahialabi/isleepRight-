@@ -316,7 +316,7 @@ export default function AuthPage({ session, adminPortal = false, hostFlow = fals
         <button className="auth-back" onClick={onBack}><ArrowLeft size={16}/> Back to iSleepRight</button>
         <div className="auth-mark"><ShieldCheck size={22}/></div>
         <div className="eyebrow">{adminPortal ? "ADMINISTRATOR ACCESS" : "iSLEEPRIGHT ACCOUNT"}</div>
-        <h1>{mode === 'sign_up' ? 'Create your account.' : ['verify_email', 'verify_sign_in', 'verify_signup'].includes(mode) ? 'Verify your email.' : mode === 'forgot_password' ? 'Reset your password.' : mode === 'update_password' ? 'Choose a new password.' : adminPortal ? 'Administrator sign in.' : 'Sign in as a guest.'}</h1>
+        <h1>{mode === 'sign_up' ? 'Create your account.' : ['verify_email', 'verify_sign_in', 'verify_signup'].includes(mode) ? 'Verify your email.' : mode === 'forgot_password' ? 'Reset your password.' : mode === 'update_password' ? 'Choose a new password.' : adminPortal ? 'Administrator sign in.' : hostFlow ? 'Sign in to list your property.' : 'Sign in as a guest.'}</h1>
         <p className="auth-description">
           {mode === 'sign_up'
             ? 'Create your guest profile to manage stays and reservations.'
@@ -326,7 +326,7 @@ export default function AuthPage({ session, adminPortal = false, hostFlow = fals
               ? 'Enter your email and we will send a secure reset link if an account exists.'
               : mode === 'update_password'
                 ? 'Choose a new password for your iSleepRight account.'
-                 : adminPortal ? 'Sign in with your invited administrator account. Guest registration is not available here.' : 'Enter your email address and we will send you a secure verification code.'}
+                 : adminPortal ? 'Sign in with your invited administrator account. Guest registration is not available here.' : hostFlow ? 'Sign in or create an iSleepRight account to continue your property partner application.' : 'Enter your email address and we will send you a secure verification code.'}
         </p>
 
         {!client && <div className="auth-config-note">Account access is not connected yet. This screen is ready, but the platform still needs its public Supabase URL and publishable key configured.</div>}
@@ -357,7 +357,7 @@ export default function AuthPage({ session, adminPortal = false, hostFlow = fals
             </label>
           ) : null}
           <button className="primary-btn full" type="submit" disabled={busy || !client}>
-            {busy ? 'Please wait…' : mode === 'sign_up' ? 'Create guest account' : ['verify_email', 'verify_sign_in', 'verify_signup'].includes(mode) ? 'Verify code and continue' : mode === 'forgot_password' ? 'Send reset link' : mode === 'update_password' ? 'Update password' : adminPortal ? 'Sign in' : 'Send verification code'}
+            {busy ? 'Please wait…' : mode === 'sign_up' ? (hostFlow ? 'Create account' : 'Create guest account') : ['verify_email', 'verify_sign_in', 'verify_signup'].includes(mode) ? 'Verify code and continue' : mode === 'forgot_password' ? 'Send reset link' : mode === 'update_password' ? 'Update password' : adminPortal ? 'Sign in' : 'Send verification code'}
             {!busy && <ArrowRight size={16}/>}
           </button>
         </form>
@@ -372,7 +372,7 @@ export default function AuthPage({ session, adminPortal = false, hostFlow = fals
           {mode === 'forgot_password' && <span>Remembered it? <button onClick={() => changeMode('sign_in')}>Back to sign in</button></span>}
           {mode === 'update_password' && <span><button onClick={() => { changeMode('sign_in'); onRecoveryComplete?.(); }}>Cancel password reset</button></span>}
         </div>
-        <div className="auth-footnote">Guest registration only. Property partner access is reviewed separately; administrator accounts are invitation-only.</div>
+        <div className="auth-footnote">{hostFlow ? "Property partner applications are reviewed separately. Approval is required before property-management access is granted." : "Guest registration only. Property partner access is reviewed separately; administrator accounts are invitation-only."}</div>
       </section>
     </main>
   );
