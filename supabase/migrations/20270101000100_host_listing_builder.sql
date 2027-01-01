@@ -641,6 +641,26 @@ $fn$;
 revoke all on function public.get_staff_properties() from public,anon;
 grant execute on function public.get_staff_properties() to authenticated;
 
+create or replace function private.get_admin_property_review_queue_impl()
+returns setof public.properties
+language sql stable security definer set search_path = ''
+as $fn$
+ select p.* from public.properties p
+ where (select auth.uid()) is not null and private.has_admin_aal2() and p.status='pending_review'
+ order by p.created_at asc;
+$fn$;
+revoke all on function private.get_admin_property_review_queue_impl() from public,anon;
+grant execute on function private.get_admin_property_review_queue_impl() to authenticated;
+
+create or replace function public.get_admin_property_review_queue()
+returns setof public.properties
+language sql stable security invoker set search_path = ''
+as $fn$
+ select * from private.get_admin_property_review_queue_impl();
+$fn$;
+revoke all on function public.get_admin_property_review_queue() from public,anon;
+grant execute on function public.get_admin_property_review_queue() to authenticated;
+
 revoke all on function private.property_listing_checklist(uuid) from public,anon;
 grant execute on function private.property_listing_checklist(uuid) to authenticated;
 
