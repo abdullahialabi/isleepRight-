@@ -54,7 +54,6 @@ jobs:
     environment: production
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
       SUPABASE_PROJECT_ID: ummydvrqtyuqcnbgclrq
 
     steps:
@@ -67,7 +66,6 @@ jobs:
         shell: bash
         run: |
           test -n "$SUPABASE_ACCESS_TOKEN" || { echo "::error::Missing SUPABASE_ACCESS_TOKEN in the production GitHub environment."; exit 1; }
-          test -n "$SUPABASE_DB_URL" || { echo "::error::Missing SUPABASE_DB_URL in the production GitHub environment."; exit 1; }
 
       - name: Set up Supabase CLI v3
         uses: supabase/setup-cli@v3
@@ -77,14 +75,11 @@ jobs:
       - name: Verify target project
         shell: bash
         run: |
+          test "$SUPABASE_PROJECT_ID" = "ummydvrqtyuqcnbgclrq" || { echo "::error::Unexpected Supabase production project."; exit 1; }
           echo "Production Supabase target: $SUPABASE_PROJECT_ID"
-          case "$SUPABASE_DB_URL" in
-            *ummydvrqtyuqcnbgclrq*) echo "Database URL matches the connected iSleepRight production project." ;;
-            *) echo "::error::SUPABASE_DB_URL does not target the connected iSleepRight production project."; exit 1 ;;
-          esac
 
       - name: Apply reviewed database migrations
-        run: supabase db push --remote="$SUPABASE_DB_URL" --yes
+        run: supabase db push --remote="$SUPABASE_PROJECT_ID" --yes
 
       - name: Provision private property media and evidence buckets
         run: supabase seed buckets --remote="$SUPABASE_PROJECT_ID" --yes
@@ -102,4 +97,4 @@ jobs:
         run: supabase functions deploy paystack-webhook --remote="$SUPABASE_PROJECT_ID" --no-verify-jwt --yes
 
       - name: Verify deployed migration history
-        run: supabase migration list --remote="$SUPABASE_DB_URL"
+        run: supabase migration list --remote="$SUPABASE_PROJECT_ID"
