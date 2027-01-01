@@ -549,7 +549,7 @@ as $fn$
  select p.* from public.properties p
  where (select auth.uid()) is not null and (
    exists(select 1 from public.organization_memberships om where om.organization_id=p.organization_id and om.user_id=(select auth.uid()) and om.role='owner' and om.status='active')
-   or exists(select 1 from public.property_members pm join public.organization_memberships om on om.organization_id=p.organization_id and om.user_id=pm.user_id and om.status='active' where pm.property_id=p.id and pm.user_id=(select auth.uid()) and pm.status='active')
+   or exists(select 1 from public.property_members pm join public.organization_memberships om on om.organization_id=p.organization_id and om.user_id=pm.user_id and om.status='active' where pm.property_id=p.id and pm.user_id=(select auth.uid()) and pm.status='active' and pm.role='manager')
  )
  order by p.created_at desc;
 $fn$;
