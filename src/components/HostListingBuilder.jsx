@@ -243,7 +243,7 @@ export default function HostListingBuilder({ property, onSubmitForReview, busy =
           <label className="property-checkbox"><input type="checkbox" checked={Boolean(profile.host_terms_accepted_at)} onChange={e=>updateProfile('host_terms_accepted_at',e.target.checked?new Date().toISOString():null)}/> I have read and accept the host terms shown above.</label>
           <div className="host-safety-note"><ShieldCheck size={16}/><span><strong>Privacy notice:</strong> iSleepRight uses host contact, business, property and verification information to review and operate listings. Identity and ownership evidence is stored privately and is not displayed to guests. Access is restricted by role. A detailed retention and POPIA rights notice must be finalised before public launch.</span></div>
           <label className="property-checkbox"><input type="checkbox" checked={Boolean(profile.host_privacy_accepted_at)} onChange={e=>updateProfile('host_privacy_accepted_at',e.target.checked?new Date().toISOString():null)}/> I acknowledge the host privacy notice.</label>
-          <label className="property-checkbox"><input type="checkbox" checked={profile.hide_exact_address} onChange={e=>updateProfile('hide_exact_address',e.target.checked)}/> Hide exact street address from public listing until booking</label>
+          <label className="property-checkbox"><input type="checkbox" checked={profile.hide_exact_address} onChange={e=>updateProfile('hide_exact_address',e.target.checked)}/> Keep exact street address private on the public listing (default)</label>
           <button className="primary-btn" type="submit" disabled={saving}>Save property profile <CheckCircle2 size={15}/></button>
         </form>}
         {activeSection==='rooms' && <>
