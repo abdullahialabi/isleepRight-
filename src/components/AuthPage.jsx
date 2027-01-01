@@ -146,7 +146,7 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
           options: { shouldCreateUser: false, emailRedirectTo: 'https://app.isleepright.com/' },
         });
         if (otpError) {
-          if (/rate limit|too many|captcha|network|fetch|smtp|email provider|internal server/i.test(otpError.message || '')) throw otpError;
+          if (otpError.status === 429 || /rate limit|too many|captcha|network|fetch|smtp|email provider|internal server|security purposes|wait .* seconds/i.test(otpError.message || '')) throw otpError;
           setAccountNotFound(true);
           setMessage('We could not send a sign-in code for this email. If you have not registered, create a guest account. If you already have an account, use the same email and sign-in method you registered with.');
           return;
