@@ -139,8 +139,8 @@ export default function HostListingBuilder({ property: initialProperty, canManag
     const roomAmenitiesReady=rooms.length>0 && rooms.every(room=>roomAmenities.some(item=>item.room_type_id===room.id && item.availability_status!=='not_confirmed') || property?.amenities_none_confirmed);
     const safetyReady=(safety.length>0 && safety.every(item=>item.availability_status!=='not_confirmed')) || property?.safety_none_confirmed;
     const facilitiesReady=(facilities.length>0 && facilities.every(item=>item.availability_status!=='not_confirmed')) || property?.facilities_none_confirmed;
-    const coverReady=media.some(item=>item.is_cover && !item.room_type_id && item.moderation_status!=='rejected' && item.rights_confirmed);
-    const hasRoomPhotos=rooms.length>0 && rooms.every(room=>media.some(item=>item.room_type_id===room.id && item.moderation_status!=='rejected' && item.rights_confirmed));
+    const coverReady=media.some(item=>item.is_cover && !item.room_type_id && !item.nearby_place_id && !item.amenity_id && ['exterior','interior','reception','lounge','view'].includes(item.media_category) && item.moderation_status!=='rejected' && item.rights_confirmed);
+    const hasRoomPhotos=rooms.length>0 && rooms.every(room=>media.some(item=>item.room_type_id===room.id && ['room','bathroom'].includes(item.media_category) && item.moderation_status!=='rejected' && item.rights_confirmed));
     const today=new Date().toISOString().slice(0,10);
     const ratesReady=rates.some(rate=>rate.is_active && nightlyRates.some(nr=>nr.rate_plan_id===rate.id && nr.stay_date>=today && inventory.some(inv=>inv.room_type_id===rate.room_type_id && inv.stay_date===nr.stay_date && inv.quantity_total>inv.quantity_reserved)));
     return [
