@@ -36,7 +36,8 @@ alter table public.properties
   add column if not exists onsite_contact_name text,
   add column if not exists onsite_contact_phone text,
   add column if not exists guest_support_email text,
-  add column if not exists guest_support_phone text;
+  add column if not exists guest_support_phone text,
+  add column if not exists host_emergency_instructions text;
 
 alter table public.room_types
   add column if not exists room_kind text not null default 'private'
@@ -256,6 +257,7 @@ create table if not exists public.property_media (
   alt_text text not null check (length(trim(alt_text))>0),
   sort_order integer not null default 0,
   is_cover boolean not null default false,
+  optimized_storage_path text,
   moderation_status text not null default 'pending'
     check (moderation_status in ('pending','approved','rejected')),
   moderation_note text,
@@ -839,7 +841,7 @@ grant insert,update,delete on public.property_buildings,public.room_units,public
 grant select,insert on public.host_verification_documents to authenticated;
 grant select,insert on public.host_terms_acceptances to authenticated;
 grant usage,select on sequence public.property_verification_events_id_seq to authenticated;
-grant update (suburb,other_property_type,legal_business_name,check_in_time,check_out_time,operating_status,accessibility_notes,guest_rules,cancellation_policy,previewed_at,host_accuracy_confirmed_at,amenities_none_confirmed,facilities_none_confirmed,safety_none_confirmed,nearby_none_confirmed,short_summary,target_guest_types,languages_spoken,landmark,hide_exact_address_until_booking,reception_hours,quiet_hours,minimum_guest_age,smoking_policy,pets_policy,children_policy,parking_policy,payment_methods,emergency_contact_name,emergency_contact_phone,onsite_contact_name,onsite_contact_phone,guest_support_email,guest_support_phone) on public.properties to authenticated;
+grant update (suburb,other_property_type,legal_business_name,check_in_time,check_out_time,operating_status,accessibility_notes,guest_rules,cancellation_policy,previewed_at,host_accuracy_confirmed_at,amenities_none_confirmed,facilities_none_confirmed,safety_none_confirmed,nearby_none_confirmed,short_summary,target_guest_types,languages_spoken,landmark,hide_exact_address_until_booking,reception_hours,quiet_hours,minimum_guest_age,smoking_policy,pets_policy,children_policy,parking_policy,payment_methods,emergency_contact_name,emergency_contact_phone,onsite_contact_name,onsite_contact_phone,guest_support_email,guest_support_phone,host_emergency_instructions) on public.properties to authenticated;
 grant update (room_length,room_width,dimension_unit,gender_policy,locker_security_notes,capacity_override_note,capacity_override_status) on public.room_types to authenticated;
 grant insert (room_length,room_width,dimension_unit,gender_policy,locker_security_notes,capacity_override_note,capacity_override_status) on public.room_types to authenticated;
 grant insert (property_id,name,description,max_adults,max_children,bed_configuration,room_kind,pricing_unit,room_area,area_unit,bathroom_type,bathroom_count,accessibility_notes,inventory_unit) on public.room_types to authenticated;
