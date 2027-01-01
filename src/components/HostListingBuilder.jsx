@@ -484,7 +484,7 @@ export default function HostListingBuilder({ property: initialProperty, canManag
 
       {tab==='rooms' && <div className="host-builder-section">
         <h3>Room types, physical rooms and beds</h3><p className="muted">A room type is the sellable category; a room unit is a physical room; each bed is recorded separately. Dormitory beds are sold per bed, private rooms per room.</p>
-        <div className="host-inventory-summary"><div><strong>{buildings.length}</strong><span>Buildings</span></div><div><strong>{units.length}</strong><span>Physical rooms / dorms</span></div><div><strong>{totalBeds}</strong><span>Sleeping places</span></div><div><strong>{totalGuestCapacity}</strong><span>Declared guest capacity</span></div></div>
+        <div className="host-inventory-summary"><div><strong>{buildings.length}</strong><span>Buildings</span></div><div><strong>{buildings.reduce((sum,item)=>sum+Number(item.floors||0),0)}</strong><span>Total floors</span></div><div><strong>{units.length}</strong><span>Physical rooms / dorms</span></div><div><strong>{totalBeds}</strong><span>Sleeping places</span></div><div><strong>{totalGuestCapacity}</strong><span>Declared guest capacity</span></div></div>
         {inventoryWarnings.map(warning=><div className="auth-error" key={warning}>{warning}</div>)}
         <form className="property-mini-form" onSubmit={addRoom}>
           {field('ROOM TYPE NAME',roomForm.name,v=>setRoomForm(s=>({...s,name:v})),{required:true})}
