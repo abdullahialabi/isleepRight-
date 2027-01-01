@@ -153,7 +153,7 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
         }
         setVerificationCode('');
         setMode('verify_sign_in');
-        setMessage('We sent a eight-digit verification code to ' + email.trim() + '. Enter it below to sign in.');
+        setMessage('We sent an eight-digit verification code to ' + email.trim() + '. Enter it below to sign in.');
       } else if (!adminPortal && mode === 'sign_up') {
         const { error: otpError } = await client.auth.signInWithOtp({
           email: email.trim(),
@@ -182,7 +182,7 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
         }
         setVerificationCode('');
         setMode('verify_signup');
-        setMessage('We sent a eight-digit verification code to ' + email.trim() + '. Confirm your email to activate your guest account.');
+        setMessage('We sent an eight-digit verification code to ' + email.trim() + '. Confirm your email to activate your guest account.');
       } else if (!adminPortal && (mode === 'verify_sign_in' || mode === 'verify_signup')) {
         const { data, error: verifyError } = await client.auth.verifyOtp({
           email: email.trim(),
@@ -348,7 +348,7 @@ export default function AuthPage({ session, adminPortal = false, recoveryMode = 
               <div><Mail size={17}/><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required/></div>
             </label>
           )}
-          {['verify_email', 'verify_sign_in', 'verify_signup'].includes(mode) && <label className="auth-input"><span>EMAIL VERIFICATION CODE</span><div><Mail size={17}/><input inputMode="numeric" autoComplete="one-time-code" value={verificationCode} onChange={e => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="Enter code from your email" maxLength={6} required/></div></label>}
+          {['verify_email', 'verify_sign_in', 'verify_signup'].includes(mode) && <label className="auth-input"><span>EMAIL VERIFICATION CODE</span><div><Mail size={17}/><input inputMode="numeric" autoComplete="one-time-code" value={verificationCode} onChange={e => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="Enter 8-digit code from your email" maxLength={8} required/></div></label>}
           {(adminPortal && mode !== 'forgot_password' && mode !== 'verify_email') || mode === 'update_password' ? (
             <label className="auth-input">
               <span>PASSWORD</span>
