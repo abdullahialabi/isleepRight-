@@ -991,3 +991,5 @@ comment on table public.property_safety_declarations is 'Host-declared safety in
 -- Database tests use one active CI run per branch to avoid Docker resource contention.
 
 -- Regression coverage verifies the search RPC with its declared argument types.
+
+-- Regression tests exercise the public location RPC rather than a default-definer view.
