@@ -797,7 +797,14 @@ begin
   end if;
 
   target_key:=coalesce(row_data->>'id',row_data->>'room_type_id',row_data->>'room_unit_id');
-  property_key:=coalesce(nullif(row_data->>'property_id','')::uuid,nullif(row_data->>'id','')::uuid);
+  property_key:=nullif(row_data->>'property_id','')::uuid;
+  if property_key is null and tg_table_name='properties' then
+    property_key:=nullif(row_data->>'id','')::uuid;
+  elsif property_key is null and nullif(row_data->>'room_type_id','') is not null then
+    select rt.property_id into property_key from public.room_types rt where rt.id=(row_data->>'room_type_id')::uuid;
+  elsif property_key is null and nullif(row_data->>'room_unit_id','') is not null then
+    select ru.property_id into property_key from public.room_units ru where ru.id=(row_data->>'room_unit_id')::uuid;
+  end if;
   insert into public.audit_events(actor_user_id,action,target_type,target_id,metadata)
   values((select auth.uid()),'property_listing_record_'||lower(tg_op),tg_table_name,target_key,
     jsonb_build_object('property_id',property_key,'changed_fields',changed,'operation',lower(tg_op)));
