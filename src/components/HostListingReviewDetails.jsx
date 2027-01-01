@@ -1,0 +1,78 @@
+import { useEffect, useState } from 'react';
+import { ArrowLeft, FileText, Image, MapPin, ShieldCheck } from 'lucide-react';
+import { getSupabaseClient } from '../lib/supabase.js';
+
+export default function HostListingReviewDetails({ property, onClose }) {
+  const client=getSupabaseClient();
+  const [data,setData]=useState(null);
+  const [error,setError]=useState('');
+  const [loading,setLoading]=useState(true);
+
+  useEffect(()=>{
+    let active=true;
+    const load=async()=>{
+      setLoading(true);setError('');
+      try{
+        const id=property.id;
+        const queries=await Promise.all([
+          client.from('room_types').select('*').eq('property_id',id).order('created_at'),
+          client.from('property_buildings').select('*').eq('property_id',id),
+          client.from('room_units').select('*').eq('property_id',id),
+          client.from('property_amenities').select('*').eq('property_id',id),
+          client.from('property_facilities').select('*').eq('property_id',id),
+          client.from('property_safety_declarations').select('*').eq('property_id',id),
+          client.from('property_media').select('*').eq('property_id',id).order('sort_order'),
+          client.from('host_verification_documents').select('*').eq('property_id',id),
+          client.from('nearby_places').select('*').eq('property_id',id),
+          client.from('amenity_catalog').select('id,name,category'),
+        ]);
+        const failed=queries.find(q=>q.error);if(failed)throw failed.error;
+        const [rooms,buildings,units,amenities,facilities,safety,media,documents,nearby,catalog]=queries.map(q=>q.data||[]);
+        const unitIds=units.map(u=>u.id);
+        const bedsResult=unitIds.length?await client.from('room_beds').select('*').in('room_unit_id',unitIds):{data:[],error:null};
+        if(bedsResult.error)throw bedsResult.error;
+        const mediaUrls=await Promise.all(media.map(async item=>{
+          const {data:result}=await client.storage.from('property-media').createSignedUrl(item.storage_path,900);
+          return [item.id,result?.signedUrl||''];
+        }));
+        const documentUrls=await Promise.all(documents.map(async item=>{
+          const {data:result}=await client.storage.from('host-verification').createSignedUrl(item.storage_path,900);
+          return [item.id,result?.signedUrl||''];
+        }));
+        if(active)setData({rooms,buildings,units,beds:bedsResult.data||[],amenities,facilities,safety,media,documents,nearby,catalog,mediaUrls:Object.fromEntries(mediaUrls),documentUrls:Object.fromEntries(documentUrls)});
+      }catch(e){if(active)setError(e?.message||'Listing evidence could not be loaded.');}
+      finally{if(active)setLoading(false);}
+    };
+    load();
+    return()=>{active=false;};
+  },[property.id]);
+
+  if(loading)return <section className="admin-ops-panel"><p>Loading complete listing and evidence…</p></section>;
+  if(error)return <section className="admin-ops-panel"><div className="auth-error">{error}</div><button className="auth-secondary" onClick={onClose}>Close</button></section>;
+  if(!data)return null;
+  const {rooms,buildings,units,beds,amenities,facilities,safety,media,documents,nearby,catalog,mediaUrls,documentUrls}=data;
+  return <section className="admin-ops-panel host-review-details">
+    <div className="partner-workspace-section-title"><div><div className="eyebrow">FULL LISTING REVIEW</div><h2>{property.name}</h2><p>{[property.city,property.province].filter(Boolean).join(', ')} · {property.property_type}</p></div><button className="auth-secondary" onClick={onClose}><ArrowLeft size={15}/> Back to review queue</button></div>
+    <h3>Property identity and policies</h3>
+    <p>{property.description}</p>
+    <p><MapPin size={14}/> {[property.address_line_1,property.address_line_2,property.city,property.province,property.postal_code,property.country_code].filter(Boolean).join(', ')}</p>
+    <p>Check-in: {property.check_in_time||'Not supplied'} · Check-out: {property.check_out_time||'Not supplied'}</p>
+    <p>Guest rules: {property.guest_rules||'Not supplied'}</p><p>Cancellation: {property.cancellation_policy||'Not supplied'}</p>
+    <h3><FileText size={16}/> Host identity and authority documents</h3>
+    {documents.map(doc=><div className="host-document-row" key={doc.id}><span>{doc.original_filename} · {doc.document_type}</span><strong>{doc.review_status}</strong>{documentUrls[doc.id]&&<a href={documentUrls[doc.id]} target="_blank" rel="noreferrer">Secure view</a>}</div>)}
+    <h3>Buildings, room types and physical inventory</h3>
+    {buildings.map(item=><p key={item.id}>{item.name} · {item.floors||'—'} floors</p>)}
+    {rooms.map(room=><article className="host-room-card" key={room.id}>
+      <strong>{room.name}</strong><p>{room.room_kind} · {room.pricing_unit} · {room.room_area} {room.area_unit} · {room.bathroom_type} bathroom · {room.max_adults} adults / {room.max_children} children</p>
+      {units.filter(unit=>unit.room_type_id===room.id).map(unit=><p key={unit.id}>{unit.unit_label}: {beds.filter(bed=>bed.room_unit_id===unit.id).map(bed=>bed.bed_type+' '+(bed.bunk_position!=='not_bunk'?bed.bunk_position+' bunk':'')).join(', ')}</p>)}
+    </article>)}
+    <h3>Amenities</h3>
+    {amenities.map(item=><p key={item.id}>{catalog.find(a=>a.id===item.amenity_id)?.name||'Amenity'} · {item.availability_status} · {item.notes}</p>)}
+    <h3>Facilities</h3>{facilities.map(item=><p key={item.id}>{item.name} · {item.availability_status} · {item.description} · Rules: {item.rules}</p>)}
+    <h3>Safety declarations</h3><p className="muted">Host declarations only; they are not independently certified by this record.</p>{safety.map(item=><p key={item.id}>{item.equipment_type} · {item.availability_status} · Qty {item.quantity??'—'} · {item.location_area} · {item.location_notes}</p>)}
+    <h3><Image size={16}/> Photographs and media</h3>
+    <div className="host-media-grid">{media.map(item=><article className="host-media-card" key={item.id}>{mediaUrls[item.id]&&<img src={mediaUrls[item.id]} alt={item.alt_text}/>}<strong>{item.media_category} {item.is_cover?'· Cover':''}</strong><small>{item.caption||item.alt_text}</small><small>Moderation: {item.moderation_status}</small></article>)}</div>
+    <h3>Nearby places</h3>{nearby.map(item=><p key={item.id}>{item.name} · {item.category} · {item.distance_value??'—'} {item.distance_unit||''} · {item.distance_source.replaceAll('_',' ')}</p>)}
+    <div className="booking-note"><ShieldCheck size={17}/> Check the evidence, identity documents and actual photographs before making a verification decision.</div>
+  </section>;
+}
