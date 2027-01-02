@@ -235,7 +235,7 @@ export default function AuthPage({ session, adminPortal = false, hostFlow = fals
         setMode('verify_signup');
         setMessage('We sent a six-digit verification code to ' + email.trim() + '. Confirm your email to activate your guest account.');
       } else if (!adminPortal && (mode === 'verify_sign_in' || mode === 'verify_signup')) {
-        if (!/^\\d{6}$/.test(verificationCode.trim())) {
+        if (!/^\d{6}$/.test(verificationCode.trim())) {
           throw new Error('Enter the six-digit code from the latest iSleepRight email.');
         }
         const { data, error: verifyError } = await client.auth.verifyOtp({
