@@ -2,6 +2,11 @@ name: Configure iSleepRight Supabase Auth
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/configure-supabase-auth.yml
 
 permissions:
   contents: read
@@ -38,7 +43,7 @@ jobs:
               smtp_pass: $smtp_pass,
               smtp_sender_name: "iSleepRight",
               mailer_subjects_magic_link: "Your iSleepRight verification code",
-              mailer_templates_magic_link_content: "<html><body><h2>Your iSleepRight verification code</h2><p>Enter this six-digit code to sign in or continue your registration.</p><h1 style=\"letter-spacing:6px\">{{ .Token }}</h1><p>If you did not request this code, you can ignore this email.</p></body></html>",
+              mailer_templates_magic_link_content: "<html><body><h2>Your iSleepRight verification code</h2><p>Enter this six-digit code to sign in or continue your registration.</p><h1 style=\\"letter-spacing:6px\\">{{ .Token }}</h1><p>If you did not request this code, you can ignore this email.</p></body></html>",
               mailer_otp_length: 6,
               mailer_otp_exp: 3600
             }')"
