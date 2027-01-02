@@ -39,6 +39,56 @@ export default function AuthPage({ session, adminPortal = false, hostFlow = fals
     }
   }, [recoveryMode]);
 
+  // Accept Supabase email links that return token_hash/type in the query string.
+  // The numeric OTP form remains available when the email template sends {{ .Token }}.
+  useEffect(() => {
+    if (!client) return undefined;
+    const callbackUrl = new URL(window.location.href);
+    const tokenHash = callbackUrl.searchParams.get('token_hash');
+    const type = callbackUrl.searchParams.get('type');
+    if (!tokenHash) return undefined;
+
+    let active = true;
+    setBusy(true);
+    setError('');
+    setMessage('Confirming your email securely…');
+
+    const completeEmailLink = async () => {
+      try {
+        const allowedTypes = ['email', 'signup', 'magiclink', 'invite', 'recovery', 'email_change'];
+        if (!type || !allowedTypes.includes(type)) {
+          throw new Error('This email confirmation link is not valid. Request a new sign-in email and try again.');
+        }
+        const { data, error: verifyError } = await client.auth.verifyOtp({
+          token_hash: tokenHash,
+          type,
+        });
+        if (verifyError) throw verifyError;
+        if (!data.session) throw new Error('The email was confirmed, but a session could not be started. Request a new sign-in email.');
+        callbackUrl.searchParams.delete('token_hash');
+        callbackUrl.searchParams.delete('type');
+        callbackUrl.searchParams.delete('redirect_to');
+        window.history.replaceState({}, '', callbackUrl.pathname + callbackUrl.search + callbackUrl.hash);
+        if (type === 'recovery') {
+          setMode('update_password');
+          setMessage('Choose a new password to finish account recovery.');
+        } else {
+          setMessage('Email confirmed. You are signed in.');
+        }
+      } catch (err) {
+        if (active) {
+          setError(err?.message || 'This email link could not be verified. Request a new one.');
+          setMessage('');
+        }
+      } finally {
+        if (active) setBusy(false);
+      }
+    };
+
+    completeEmailLink();
+    return () => { active = false; };
+  }, [client]);
+
   useEffect(() => {
     if (!session || !client) return undefined;
     let active = true;
@@ -154,7 +204,7 @@ export default function AuthPage({ session, adminPortal = false, hostFlow = fals
         }
         setVerificationCode('');
         setMode('verify_sign_in');
-        setMessage('We sent an eight-digit verification code to ' + email.trim() + '. Enter it below to sign in.');
+        setMessage('We sent a six-digit verification code to ' + email.trim() + '. Enter it below to sign in.');
       } else if (!adminPortal && mode === 'sign_up') {
         const { error: otpError } = await client.auth.signInWithOtp({
           email: email.trim(),
@@ -183,8 +233,11 @@ export default function AuthPage({ session, adminPortal = false, hostFlow = fals
         }
         setVerificationCode('');
         setMode('verify_signup');
-        setMessage('We sent an eight-digit verification code to ' + email.trim() + '. Confirm your email to activate your guest account.');
+        setMessage('We sent a six-digit verification code to ' + email.trim() + '. Confirm your email to activate your guest account.');
       } else if (!adminPortal && (mode === 'verify_sign_in' || mode === 'verify_signup')) {
+        if (!/^\d{6}$/.test(verificationCode.trim())) {
+          throw new Error('Enter the six-digit code from the latest iSleepRight email.');
+        }
         const { data, error: verifyError } = await client.auth.verifyOtp({
           email: email.trim(),
           token: verificationCode.trim(),
@@ -228,7 +281,7 @@ export default function AuthPage({ session, adminPortal = false, hostFlow = fals
         }
         setVerificationCode('');
         setMode('verify_email');
-        setMessage('We sent a verification code to ' + email.trim() + '. Enter the code from that email to activate your account.');
+        setMessage('We sent a verification code to ' + email.trim() + '. Enter the six-digit code from that email to activate your account.');
       } else if (mode === 'verify_email') {
         const { data, error: verifyError } = await client.auth.verifyOtp({
           email: email.trim(),
@@ -321,7 +374,7 @@ export default function AuthPage({ session, adminPortal = false, hostFlow = fals
           {mode === 'sign_up'
             ? 'Create your guest profile to manage stays and reservations.'
             : ['verify_email', 'verify_sign_in', 'verify_signup'].includes(mode)
-              ? 'Enter the eight-digit code sent to ' + email + '. Your guest home will open once your email is verified.'
+              ? 'Enter the six-digit code sent to ' + email + '. Your guest home will open once your email is verified.'
             : mode === 'forgot_password'
               ? 'Enter your email and we will send a secure reset link if an account exists.'
               : mode === 'update_password'
@@ -349,7 +402,7 @@ export default function AuthPage({ session, adminPortal = false, hostFlow = fals
               <div><Mail size={17}/><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required/></div>
             </label>
           )}
-          {['verify_email', 'verify_sign_in', 'verify_signup'].includes(mode) && <label className="auth-input"><span>EMAIL VERIFICATION CODE</span><div><Mail size={17}/><input inputMode="numeric" autoComplete="one-time-code" value={verificationCode} onChange={e => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="Enter 8-digit code from your email" maxLength={8} required/></div></label>}
+          {['verify_email', 'verify_sign_in', 'verify_signup'].includes(mode) && <label className="auth-input"><span>EMAIL VERIFICATION CODE</span><div><Mail size={17}/><input inputMode="numeric" autoComplete="one-time-code" value={verificationCode} onChange={e => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="Enter 6-digit code from your email" maxLength={6} required/></div></label>}
           {(adminPortal && mode !== 'forgot_password' && mode !== 'verify_email') || mode === 'update_password' ? (
             <label className="auth-input">
               <span>PASSWORD</span>
