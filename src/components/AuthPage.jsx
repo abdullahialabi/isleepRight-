@@ -199,7 +199,7 @@ export default function AuthPage({ session, adminPortal = false, hostFlow = fals
         if (otpError) {
           if (otpError.status === 429 || /rate limit|too many|captcha|network|fetch|smtp|email provider|internal server|security purposes|wait .* seconds/i.test(otpError.message || '')) throw otpError;
           setAccountNotFound(true);
-          setMessage('We could not send a sign-in code for this email. If you have not registered, create a guest account. If you already have an account, use the same email and sign-in method you registered with.');
+          setMessage(hostFlow ? 'We could not send a sign-in code for this email. If you are new to iSleepRight, create an account to continue your host application. Existing users should sign in with their registered email.' : 'We could not send a sign-in code for this email. If you have not registered, create a guest account. If you already have an account, use the same email and sign-in method you registered with.');
           return;
         }
         setVerificationCode('');
@@ -233,7 +233,7 @@ export default function AuthPage({ session, adminPortal = false, hostFlow = fals
         }
         setVerificationCode('');
         setMode('verify_signup');
-        setMessage('We sent a six-digit verification code to ' + email.trim() + '. Confirm your email to activate your guest account.');
+        setMessage('We sent a six-digit verification code to ' + email.trim() + (hostFlow ? '. Confirm your email to continue your host application.' : '. Confirm your email to activate your guest account.'));
       } else if (!adminPortal && (mode === 'verify_sign_in' || mode === 'verify_signup')) {
         if (!/^\d{6}$/.test(verificationCode.trim())) {
           throw new Error('Enter the six-digit code from the latest iSleepRight email.');
@@ -369,12 +369,12 @@ export default function AuthPage({ session, adminPortal = false, hostFlow = fals
         <button className="auth-back" onClick={onBack}><ArrowLeft size={16}/> Back to iSleepRight</button>
         <div className="auth-mark"><ShieldCheck size={22}/></div>
         <div className="eyebrow">{adminPortal ? "ADMINISTRATOR ACCESS" : "iSLEEPRIGHT ACCOUNT"}</div>
-        <h1>{mode === 'sign_up' ? 'Create your account.' : ['verify_email', 'verify_sign_in', 'verify_signup'].includes(mode) ? 'Verify your email.' : mode === 'forgot_password' ? 'Reset your password.' : mode === 'update_password' ? 'Choose a new password.' : adminPortal ? 'Administrator sign in.' : hostFlow ? 'Sign in to list your property.' : 'Sign in as a guest.'}</h1>
+        <h1>{mode === 'sign_up' ? (hostFlow ? 'Create your host account.' : 'Create your guest account.') : ['verify_email', 'verify_sign_in', 'verify_signup'].includes(mode) ? 'Verify your email.' : mode === 'forgot_password' ? 'Reset your password.' : mode === 'update_password' ? 'Choose a new password.' : adminPortal ? 'Administrator sign in.' : hostFlow ? 'Sign in to list your property.' : 'Sign in as a guest.'}</h1>
         <p className="auth-description">
           {mode === 'sign_up'
-            ? 'Create your guest profile to manage stays and reservations.'
+            ? hostFlow ? 'Create your iSleepRight account to submit a property partner application. Host tools remain locked until approval.' : 'Create your guest profile to discover stays and manage reservations.'
             : ['verify_email', 'verify_sign_in', 'verify_signup'].includes(mode)
-              ? 'Enter the six-digit code sent to ' + email + '. Your guest home will open once your email is verified.'
+              ? 'Enter the six-digit code sent to ' + email + (hostFlow ? '. You can then continue your host application.' : '. Your guest home will open once your email is verified.')
             : mode === 'forgot_password'
               ? 'Enter your email and we will send a secure reset link if an account exists.'
               : mode === 'update_password'
@@ -418,14 +418,14 @@ export default function AuthPage({ session, adminPortal = false, hostFlow = fals
         <div className="auth-switches">
           {mode === 'sign_in' && <>
             {adminPortal && <button onClick={() => changeMode('forgot_password')}>Forgot password?</button>}
-            {!adminPortal && <span>{accountNotFound ? 'No guest account found. ' : 'New to iSleepRight? '}<button onClick={() => changeMode('sign_up')}>Create guest account</button></span>}
+            {!adminPortal && <span>{accountNotFound ? 'No guest account found. ' : 'New to iSleepRight? '}<button onClick={() => changeMode('sign_up')}>{hostFlow ? 'Create host account' : 'Create guest account'}</button></span>}
           </>}
           {mode === 'sign_up' && !adminPortal && <span>Already registered? <button onClick={() => changeMode('sign_in')}>Sign in</button></span>}
           {['verify_email', 'verify_sign_in', 'verify_signup'].includes(mode) && <span>Wrong email? <button onClick={() => changeMode(mode === 'verify_sign_in' ? 'sign_in' : 'sign_up')}>Go back</button></span>}
           {mode === 'forgot_password' && <span>Remembered it? <button onClick={() => changeMode('sign_in')}>Back to sign in</button></span>}
           {mode === 'update_password' && <span><button onClick={() => { changeMode('sign_in'); onRecoveryComplete?.(); }}>Cancel password reset</button></span>}
         </div>
-        <div className="auth-footnote">{hostFlow ? "Property partner applications are reviewed separately. Approval is required before property-management access is granted." : "Guest registration only. Property partner access is reviewed separately; administrator accounts are invitation-only."}</div>
+        <div className="auth-footnote">{hostFlow ? "Property partner applications are reviewed separately. Approval is required before property-management access is granted." : "Guest accounts are for discovering and booking stays. Host access requires a separate application and administrator approval; administrator accounts are invitation-only."}</div>
       </section>
     </main>
   );
