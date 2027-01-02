@@ -402,7 +402,7 @@ export default function AuthPage({ session, adminPortal = false, hostFlow = fals
               <div><Mail size={17}/><input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required/></div>
             </label>
           )}
-          {['verify_email', 'verify_sign_in', 'verify_signup'].includes(mode) && <label className="auth-input"><span>EMAIL VERIFICATION CODE</span><div><Mail size={17}/><input inputMode="numeric" autoComplete="one-time-code" value={verificationCode} onChange={e => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 8))} placeholder="Enter 6-digit code from your email" maxLength={6} required/></div></label>}
+          {['verify_email', 'verify_sign_in', 'verify_signup'].includes(mode) && <label className="auth-input"><span>EMAIL VERIFICATION CODE</span><div><Mail size={17}/><input inputMode="numeric" autoComplete="one-time-code" value={verificationCode} onChange={e => setVerificationCode(e.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="Enter 6-digit code from your email" maxLength={6} required/></div></label>}
           {(adminPortal && mode !== 'forgot_password' && mode !== 'verify_email') || mode === 'update_password' ? (
             <label className="auth-input">
               <span>PASSWORD</span>
