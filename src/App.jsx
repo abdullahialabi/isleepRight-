@@ -100,6 +100,7 @@ function App() {
     setMobileOpen(false);
   };
   const openAuth = (returnTo = 'home') => { setAuthReturnPage(returnTo); go('auth'); };
+  const openHostFlow = () => window.location.assign('https://app.isleepright.com/?host=1');
   const searchAvailable = async () => {
     if (!checkIn || !checkOut || checkOut <= checkIn) {
       setLiveSearchError('Choose a valid check-in and check-out date.');
@@ -175,7 +176,7 @@ function App() {
       <nav className={mobileOpen ? 'main-nav open' : 'main-nav'}>
         <button className={page === 'home' ? 'nav-active' : ''} onClick={() => go('home')}>Stays</button>
         <button onClick={() => go('discover')}>Destinations</button>
-        <button onClick={() => go('partner-apply')}>List your property</button>
+        <button onClick={openHostFlow}>List your property</button>
         <button className="nav-whatsapp-help" onClick={openWhatsAppHelp}><WhatsAppIcon/> WhatsApp Help</button>
       </nav>
       <div className="header-actions"><button className="sign-in" onClick={() => window.location.assign('https://app.isleepright.com/?auth=1')}>Sign in as a guest <ArrowRight size={15}/></button></div>
@@ -188,7 +189,7 @@ function App() {
           <div className="eyebrow light"><span/> SOUTH AFRICA FIRST · STAYS WORTH REMEMBERING</div>
           <h1>Find a stay<br/><em>that feels right.</em></h1>
           <p>Discover hotels, guesthouses, apartments and more. Compare your options with clear prices and booking details before you commit.</p>
-          <div className="hero-actions"><button className="hero-primary" onClick={() => go('discover')}>Explore stays <ArrowRight size={17}/></button><button className="hero-secondary" onClick={() => go('partner-apply')}>List your property</button></div>
+          <div className="hero-actions"><button className="hero-primary" onClick={() => go('discover')}>Explore stays <ArrowRight size={17}/></button><button className="hero-secondary" onClick={openHostFlow}>List your property</button></div>
           <div className="hero-assurance"><ShieldCheck size={16}/> Clear booking information <span/> Transparent payment terms</div>
         </div>
       </section>
