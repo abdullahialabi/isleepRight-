@@ -1,0 +1,53 @@
+name: Configure iSleepRight Supabase Auth
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  configure-auth:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Apply production Auth configuration
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          SMTP_PASSWORD: ${{ secrets.ISLEEPright_SMTP_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${SUPABASE_ACCESS_TOKEN}" ]; then
+            echo "Missing SUPABASE_ACCESS_TOKEN repository secret."
+            exit 1
+          fi
+          if [ -z "${SMTP_PASSWORD}" ]; then
+            echo "Missing ISLEEPright_SMTP_PASSWORD repository secret."
+            exit 1
+          fi
+
+          payload="$(jq -n \
+            --arg smtp_pass "$SMTP_PASSWORD" \
+            '{
+              site_url: "https://app.isleepright.com",
+              uri_allow_list: "https://app.isleepright.com/**,https://isleepright.com/**",
+              smtp_admin_email: "support@isleepright.com",
+              smtp_host: "mail.isleepright.com",
+              smtp_port: "465",
+              smtp_user: "support@isleepright.com",
+              smtp_pass: $smtp_pass,
+              smtp_sender_name: "iSleepRight",
+              mailer_subjects_magic_link: "Your iSleepRight verification code",
+              mailer_templates_magic_link_content: "<html><body><h2>Your iSleepRight verification code</h2><p>Enter this six-digit code to sign in or continue your registration.</p><h1 style=\"letter-spacing:6px\">{{ .Token }}</h1><p>If you did not request this code, you can ignore this email.</p></body></html>",
+              mailer_otp_length: 6,
+              mailer_otp_exp: 3600
+            }')"
+
+          response="$(curl --silent --show-error --fail-with-body \
+            --request PATCH \
+            --url "https://api.supabase.com/v1/projects/ummydvrqtyuqcnbgclrq/config/auth" \
+            --header "Authorization: Bearer ${SUPABASE_ACCESS_TOKEN}" \
+            --header "Content-Type: application/json" \
+            --data "$payload")"
+          echo "$response" | jq 'del(.smtp_pass)'
+          echo "Supabase Auth configuration applied. SMTP password was not printed."
