@@ -100,6 +100,7 @@ function App() {
     setMobileOpen(false);
   };
   const openAuth = (returnTo = 'home') => { setAuthReturnPage(returnTo); go('auth'); };
+  const openHostFlow = () => window.location.assign('https://app.isleepright.com/?host=1');
   const searchAvailable = async () => {
     if (!checkIn || !checkOut || checkOut <= checkIn) {
       setLiveSearchError('Choose a valid check-in and check-out date.');
@@ -175,7 +176,7 @@ function App() {
       <nav className={mobileOpen ? 'main-nav open' : 'main-nav'}>
         <button className={page === 'home' ? 'nav-active' : ''} onClick={() => go('home')}>Stays</button>
         <button onClick={() => go('discover')}>Destinations</button>
-        <button onClick={() => go('partner-apply')}>List your property</button>
+        <button onClick={openHostFlow}>List your property</button>
         <button className="nav-whatsapp-help" onClick={openWhatsAppHelp}><WhatsAppIcon/> WhatsApp Help</button>
       </nav>
       <div className="header-actions"><button className="sign-in" onClick={() => window.location.assign('https://app.isleepright.com/?auth=1')}>Sign in as a guest <ArrowRight size={15}/></button></div>
@@ -188,7 +189,7 @@ function App() {
           <div className="eyebrow light"><span/> SOUTH AFRICA FIRST · STAYS WORTH REMEMBERING</div>
           <h1>Find a stay<br/><em>that feels right.</em></h1>
           <p>Discover hotels, guesthouses, apartments and more. Compare your options with clear prices and booking details before you commit.</p>
-          <div className="hero-actions"><button className="hero-primary" onClick={() => go('discover')}>Explore stays <ArrowRight size={17}/></button><button className="hero-secondary" onClick={() => go('partner-apply')}>List your property</button></div>
+          <div className="hero-actions"><button className="hero-primary" onClick={() => go('discover')}>Explore stays <ArrowRight size={17}/></button><button className="hero-secondary" onClick={openHostFlow}>List your property</button></div>
           <div className="hero-assurance"><ShieldCheck size={16}/> Clear booking information <span/> Transparent payment terms</div>
         </div>
       </section>
@@ -226,7 +227,7 @@ function App() {
     {page === 'provider' && <PartnerWorkspacePage session={session} onBack={() => go('home')} onSignIn={() => openAuth('provider')} onApply={() => go('partner-apply')}/>}
     {page === 'admin' && <AdminApplicationsPage session={session} onBack={() => go('home')} onAccount={() => openAuth('home')}/>}
 
-    <footer className="site-footer"><div className="footer-top"><div className="brand footer-brand"><img className="brand-logo" src={logo} alt="iSleepRight" /></div><p>Book with confidence. Pay with protection.<br/>Stay with peace of mind.</p><div className="footer-links"><button onClick={()=>go('discover')}>Explore stays</button><button onClick={()=>go('provider')}>Partner with us</button></div></div><div className="footer-bottom"><span>© 2026 iSleepRight · Blue Eagle Corp Pty Ltd</span><span>Marketplace preview · Live availability and reservation holds · No real payments</span></div></footer>
+    <footer className="site-footer"><div className="footer-top"><div className="brand footer-brand"><img className="brand-logo" src={logo} alt="iSleepRight" /></div><p>Book with confidence. Pay with protection.<br/>Stay with peace of mind.</p><div className="footer-links"><button onClick={()=>go('discover')}>Explore stays</button><button onClick={openHostFlow}>Partner with us</button></div></div><div className="footer-bottom"><span>© 2026 iSleepRight · Blue Eagle Corp Pty Ltd</span><span>Marketplace preview · Live availability and reservation holds · No real payments</span></div></footer>
   </div>;
 }
 
