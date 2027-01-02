@@ -286,7 +286,7 @@ export default function AuthPage({ session, adminPortal = false, hostFlow = fals
         const { data, error: verifyError } = await client.auth.verifyOtp({
           email: email.trim(),
           token: verificationCode.trim(),
-          type: 'email',
+          type: 'signup',
         });
         if (verifyError) throw verifyError;
         if (!data.session) throw new Error('Your email was verified, but we could not start your session. Please sign in.');
