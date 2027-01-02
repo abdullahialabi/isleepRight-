@@ -13,7 +13,7 @@ jobs:
       - name: Apply production Auth configuration
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-          SMTP_PASSWORD: ${{ secrets.ISLEEPright_SMTP_PASSWORD }}
+          SMTP_PASSWORD: ${{ secrets.ISLEEPRIGHT_SMTP_PASSWORD }}
         shell: bash
         run: |
           set -euo pipefail
@@ -22,7 +22,7 @@ jobs:
             exit 1
           fi
           if [ -z "${SMTP_PASSWORD}" ]; then
-            echo "Missing ISLEEPright_SMTP_PASSWORD repository secret."
+            echo "Missing ISLEEPRIGHT_SMTP_PASSWORD repository secret."
             exit 1
           fi
 
