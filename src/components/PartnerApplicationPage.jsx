@@ -85,8 +85,8 @@ export default function PartnerApplicationPage({ session, onBack, onSignIn, onPa
           <div className="partner-apply-icon"><Building2 size={22}/></div>
           <div className="eyebrow">ACCOMMODATION PARTNERS</div>
           <h1>Bring your property to iSleepRight.</h1>
-          <p className="auth-description">Sign in or create a guest account first. You can then submit a partner application for review. Applying does not automatically grant partner access.</p>
-          <button className="primary-btn full" onClick={onSignIn}>Sign in to continue <ArrowRight size={16}/></button>
+          <p className="auth-description">Sign in or create an iSleepRight account to continue as a property host. You can submit a partner application after signing in. Applying does not automatically grant host access.</p>
+          <button className="primary-btn full" onClick={onSignIn}>Continue to host sign in <ArrowRight size={16}/></button>
           <button className="auth-secondary" onClick={onBack}>Back to iSleepRight</button>
         </section>
       </main>
